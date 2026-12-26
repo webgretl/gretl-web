@@ -1,6 +1,6 @@
 /* E1 smoke test: link OpenBLAS (BLAS + C LAPACK), fftw3, gmp and mpfr with the port's
    flags and check one known result from each. Run under Node; prints PASS/FAIL lines.
-   Built without -DWITH_LAPACK until the LAPACK return-type mismatches are fixed (chunk E1b). */
+   -DWITH_LAPACK adds the LAPACK checks (scripts/numeric-smoke.sh always sets it). */
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
@@ -9,9 +9,11 @@
 #include <mpfr.h>
 
 /* Fortran-style prototypes, as gretl declares them (no hidden string lengths). */
+/* LAPACK subroutines are void; scripts/openblas-void.py makes OpenBLAS agree (E1b). */
 void dgesv_(int *n, int *nrhs, double *a, int *lda, int *ipiv, double *b, int *ldb, int *info);
 void dsyev_(char *jobz, char *uplo, int *n, double *a, int *lda, double *w,
             double *work, int *lwork, int *info);
+void dpotrf_(char *uplo, int *n, double *a, int *lda, int *info);
 double ddot_(int *n, double *x, int *incx, double *y, int *incy);
 
 static int fails;
@@ -34,6 +36,10 @@ int main(void)
     double s[4] = {2, 1, 1, 2}, w[2], work[64];
     dsyev_("N", "U", &m, s, &m, w, work, &lwork, &info);
     check("dsyev", info == 0 && fabs(w[0]-1) < 1e-12 && fabs(w[1]-3) < 1e-12);
+
+    double c[4] = {4, 2, 2, 5};   /* Cholesky: L = [[2,0],[1,2]] */
+    dpotrf_("L", &m, c, &m, &info);
+    check("dpotrf", info == 0 && fabs(c[0]-2) < 1e-12 && fabs(c[1]-1) < 1e-12 && fabs(c[3]-2) < 1e-12);
 #endif
 
     double in[4] = {1, 2, 3, 4};

@@ -17,6 +17,7 @@ on:
       - scripts/gtk-smoke.sh
       - tests/gtk-smoke.mjs
       - scripts/build-numeric.sh
+      - scripts/openblas-void.py
       - vendor/sources.*
       - scripts/numeric-smoke.sh
       - tests/numeric-smoke.c
@@ -72,7 +73,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: gw/prefix
-          key: numeric-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-numeric.sh', 'scripts/ci-setup.sh', '.github/workflows/deps.yml') }}
+          key: numeric-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-numeric.sh', 'scripts/openblas-void.py', 'scripts/ci-setup.sh', '.github/workflows/deps.yml') }}
       - name: Cache emsdk
         uses: actions/cache@v6
         with:
