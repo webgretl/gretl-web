@@ -75,6 +75,8 @@ Ask first, and don't treat a schedule as permission, for:
 - merging `dev` into `main`, or deploying to GitHub Pages,
 - any message to the gretl developers or anyone else outside this repository,
 - changing the license, the pinned gretl or GIMP-port versions, or the roadmap's order,
+  *Exception:* until chunk E3 is done, you may bump the gretl pin to the latest upstream commit
+  without asking. Record each bump in `PROGRESS.md` (old and new commit, reason).
 - installing anything that needs a new network domain or account,
 - chunks marked **[owner]** in `ROADMAP.md`.
 

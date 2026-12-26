@@ -93,8 +93,9 @@ concrete: file names, commands, error messages, commit hashes.
 - Done: owner approved bumping `GRETL_COMMIT` in `vendor/VERSIONS` from `1d4772a` to `2118d7a`
   (2026-12-26, "apply Mikhail Nezhinsky's patch (bug #350 Wrong critical values)").
 - State: nothing builds gretl yet, so no other changes needed. This push re-runs `ci-baseline`
-  (it watches `vendor/VERSIONS`), which should show an emsdk cache hit.
+  (it watches `vendor/VERSIONS`); that run passed with an emsdk cache hit (key `emsdk-Linux-7.0.5`).
 - Next step: S4 (unchanged).
 - Blockers / owner needed: none.
 - Found, not fixed: none.
-- Notes: the plan's analysis was done on `1d4772a`; the one-commit difference doesn't affect it.
+- Notes: the plan's analysis was done on `1d4772a`; `2118d7a` is 1 commit ahead and changes only
+  `plugin/stats_tables.c`. CLAUDE.md now allows gretl pin bumps without asking until E3 is done.
