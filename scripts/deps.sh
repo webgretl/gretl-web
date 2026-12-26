@@ -17,6 +17,9 @@ for p in "$ROOT"/patches/deps/*.patch; do   # inherited patches must stay unchan
   cmp -s "$p" "$PORT/patches/$(basename "$p")" || { echo "patches/deps/$(basename "$p") differs from the port"; exit 1; }
 done
 
+# The port's repository stores its scripts and compiler wrappers without the execute bit.
+chmod +x "$PORT"/*.sh "$PORT"/bin/*
+
 mkdir -p "$GW"/{dl,src,prefix/include,prefix/lib/pkgconfig,prefix/share/pkgconfig}
 cd "$GW/dl"
 for f in $tarballs; do
