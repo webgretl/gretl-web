@@ -15,7 +15,6 @@ on:
 
 env:
   GW: ${{ github.workspace }}/gw
-  INPUTS_HASH: ${{ hashFiles('vendor/VERSIONS', 'scripts/deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
 
 jobs:
   deps1:
@@ -29,7 +28,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: gw/prefix
-          key: deps1-${{ env.INPUTS_HASH }}
+          key: deps1-${{ hashFiles('vendor/VERSIONS', 'scripts/deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
       - name: Cache emsdk
         if: steps.cache-prefix.outputs.cache-hit != 'true'
         uses: actions/cache@v6
@@ -66,7 +65,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: gw/prefix
-          key: deps2-${{ env.INPUTS_HASH }}
+          key: deps2-${{ hashFiles('vendor/VERSIONS', 'scripts/deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
       - name: Cache emsdk
         if: steps.cache-prefix.outputs.cache-hit != 'true'
         uses: actions/cache@v6
