@@ -48,16 +48,23 @@ jobs:
         run: scripts/ci-setup.sh
       - name: Configure gretl
         run: scripts/gretl-configure.sh 2>&1 | tee gw/gretl-configure.out; exit ${PIPESTATUS[0]}
+      - name: Build libgretl
+        run: scripts/gretl-build.sh 2>&1 | tee gw/gretl-build.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
-          { echo "### gretl configure"; echo '```'; tail -60 gw/gretl-configure.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### gretl configure"; echo '```'; tail -10 gw/gretl-configure.out 2>/dev/null; echo '```'
+            echo "### libgretl"; echo '```'; tail -60 gw/gretl-build.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: gretl-configure
+          name: libgretl
           path: |
             gw/build/gretl/config.log
             gw/build/gretl/config.h
             gw/build/gretl/configure.out
+            gw/build/gretl/lib-build.log
+            gw/build/gretl/lib-errors.txt
+            gw/build/gretl/whole-link.log
+            gw/build/gretl/undefined.txt
           retention-days: 30

@@ -18,6 +18,7 @@ chmod +x "$GW"/port/*.sh "$GW"/port/bin/*   # stored without the execute bit (as
 source "$GW/port/env.sh"
 rm -rf "$B"; mkdir -p "$B"; cd "$B"
 export CC=$PORT/bin/gw-emcc CXX=$PORT/bin/gw-em++ AR=emar RANLIB=emranlib NM=emnm STRIP=true PKG_CONFIG=pkg-config GW_LINK= HOSTCC=gcc
+export CFLAGS="$CFLAGS -Werror=incompatible-function-pointer-types"   # CLAUDE.md: wrong function-pointer types are errors
 # Options: docs/notes/gretl-configure.md
 "$S/configure" --host=wasm32-unknown-emscripten --build=x86_64-pc-linux-gnu --prefix=/gretl \
   --disable-shared --enable-static \
