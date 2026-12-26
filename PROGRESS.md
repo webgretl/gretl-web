@@ -54,3 +54,18 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes: Claude Code's sandbox creates placeholder files (`.bashrc`, `.mcp.json`, `.vscode`, `.claude/`, …)
   in the repo root while commands run; never `git add -A` — stage files by name.
   Consider a `.gitignore` for these in S2.
+
+### 2026-12-26 — S2: Repository skeleton — done
+- Done: folders `scripts/ patches/{gretl,deps}/ runtime/ web/ tests/ docs/notes/ vendor/ .github/workflows/`
+  (each with a short README or `.gitkeep`), new `README.md`, `.gitignore`, `vendor/VERSIONS`.
+  Run in the same session as S1 at the owner's explicit request (exception to one-chunk rule).
+- State: no build code yet. `vendor/VERSIONS` is shell-sourceable (`. vendor/VERSIONS`):
+  gretl `1d4772a1b731…` (github.com/gretl-project/gretl, 2026-12-25), GIMP port `0151f7377d78…`
+  (2026-12-23), `EMSDK_VERSION=7.0.5`.
+- Next step: S3 — `.github/workflows/` job that installs+caches emsdk 7.0.5, compiles hello-world C, runs it in Node.
+- Blockers / owner needed: decide whether to bump gretl to `2118d7af7b70…` (2026-12-26,
+  "apply patch for bug #350 Wrong critical values") — pin changes need the owner's go-ahead.
+- Found, not fixed: none.
+- Notes: git.code.sf.net (SourceForge) is not reachable from the Codespace sandbox; use the GitHub
+  mirror `gretl-project/gretl`. `gh api` needs `api.github.com` allowed. Placeholder files are now in
+  `.gitignore`. Library versions go into `vendor/VERSIONS` as S4/S5/E1 add them.

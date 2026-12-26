@@ -1,0 +1,22 @@
+# Fetched sources and build output (never committed)
+/build/
+/src/
+/vendor/src/
+*.o
+*.a
+*.wasm
+node_modules/
+
+# Placeholders the Claude Code sandbox creates in the repo root
+/.bash_profile
+/.bashrc
+/.gitconfig
+/.gitmodules
+/.idea
+/.mcp.json
+/.profile
+/.ripgreprc
+/.vscode
+/.zprofile
+/.zshrc
+/.claude/

@@ -1,0 +1,16 @@
+# Pinned versions for gretl-web. Shell-sourceable (KEY=value); scripts read this file.
+# Sources are fetched by script, never committed. Change pins only with the owner's go-ahead.
+
+# gretl — official GitHub mirror of the SourceForge repo (version 2026e-git)
+GRETL_REPO=https://github.com/gretl-project/gretl
+GRETL_COMMIT=1d4772a1b73108344209fb9cbe8eef5ecadb5134   # 2026-12-25, the commit analysed in docs/gretl-web-plan.md
+
+# Unofficial GIMP WebAssembly port — source of the GTK stack and inherited patches (patches/deps/)
+GIMP_PORT_REPO=https://github.com/wangyenshu/gimp-web
+GIMP_PORT_COMMIT=0151f7377d78adee8938ee0e73a05f69e2531c21   # 2026-12-23, the port's single commit
+
+# Emscripten SDK — must match the GIMP port
+EMSDK_VERSION=7.0.5
+
+# Libraries are pinned here as their build chunks (S4, S5, E1) add them,
+# using the versions the GIMP port builds (e.g. glib 2.88.1, GTK 3.24.52).
