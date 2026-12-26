@@ -14,6 +14,7 @@ if [ ! -d "$S/.git" ]; then
   git -C "$S" checkout -q FETCH_HEAD
   for p in "$ROOT"/patches/gretl/*.patch; do [ -f "$p" ] && { echo "patch: $(basename "$p")"; git -C "$S" apply "$p"; }; done
 fi
+chmod +x "$GW"/port/*.sh "$GW"/port/bin/*   # stored without the execute bit (as in deps.sh)
 source "$GW/port/env.sh"
 rm -rf "$B"; mkdir -p "$B"; cd "$B"
 export CC=$PORT/bin/gw-emcc CXX=$PORT/bin/gw-em++ AR=emar RANLIB=emranlib NM=emnm STRIP=true PKG_CONFIG=pkg-config GW_LINK= HOSTCC=gcc
