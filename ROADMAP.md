@@ -18,7 +18,7 @@ within the budget. Recalibrate after chunk E3, once real session costs are known
 | S1 [owner] | Access | GitHub repo `webgretl/gretl-web` (public, GPL-3) exists ✔. Codespace created; Claude Code installed in it and signed in; starter files committed to `dev`, with the plan in `docs/`; a minimal `.devcontainer/devcontainer.json` that installs Claude Code automatically | — | done |
 | S2 | Repository skeleton | Folder layout (`scripts/ patches/ runtime/ web/ tests/ docs/ vendor/ .github/`), README, LICENSE, `vendor/VERSIONS` with pinned gretl commit, GIMP-port commit and Emscripten 7.0.5 | S1 | done |
 | S3 | CI baseline | A GitHub Actions workflow installs and caches emsdk 7.0.5, compiles a hello-world C file to WebAssembly and runs it in Node | S2 | done |
-| S4 | Dependency stack in CI, part 1 | glib, libffi shim, zlib, libxml2, pcre2, json-glib (with the port's patches) build in CI and are cached as an artifact | S3 | doing |
+| S4 | Dependency stack in CI, part 1 | glib, libffi shim, zlib, libxml2, pcre2, json-glib (with the port's patches) build in CI and are cached as an artifact | S3 | done |
 | S5 | Dependency stack in CI, part 2 | cairo, pixman, freetype, harfbuzz, fribidi, fontconfig, pango, gdk-pixbuf, atk, GTK 3.24.52 build in CI and are cached | S4 | todo |
 | S6 | GTK smoke test | The port's `test-gtk.c` runs in headless Chrome in CI, with a screenshot saved as a CI artifact. This proves the GTK/JSPI stack works | S5 | todo |
 

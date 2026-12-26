@@ -99,3 +99,28 @@ concrete: file names, commands, error messages, commit hashes.
 - Found, not fixed: none.
 - Notes: the plan's analysis was done on `1d4772a`; `2118d7a` is 1 commit ahead and changes only
   `plugin/stats_tables.c`. CLAUDE.md now allows gretl pin bumps without asking until E3 is done.
+
+### 2026-12-26 — S4: Dependency stack in CI, part 1 — done
+- Done: `.github/workflows/deps-1.yml`, `scripts/deps.sh`, `patches/deps/glib-2.88.1.patch` (unchanged
+  from the port), lib pins in `vendor/VERSIONS` (commits f867cf1, 0a58548). Run 52009777972 passed in ~4 min:
+  resolv 0s, ffi 1s, zlib 10s, xml2 15s, pcre2 18s, glib 105s, jsonglib 5s. Fourth chunk this session,
+  at the owner's explicit request.
+- State: artifact `deps1-prefix` (deps1-prefix.tar.gz, 5.3 MB, 30-day retention) holds `prefix/` with
+  libglib/gobject/gio/gmodule/gthread/girepository-2.0.a, libjson-glib-1.0.a, libxml2.a, libpcre2-8.a,
+  libpcre2-posix.a, libz.a, libffi.a (port shim), libresolv.a (port stub), headers and .pc files.
+  Also saved as actions cache key `deps1-<hash of VERSIONS, deps.sh, patches/deps, workflow>`; a cache
+  hit skips everything except the summary/upload (not yet observed).
+- Next step: S5 — add `DEPS2_TARBALLS`/`DEPS2_LIBS` to `vendor/VERSIONS` (port names: bzip2? expat fribidi
+  freetype png fontconfig harfbuzz pixman cairo pango pixbuf atk epoxy gtk — check build-libs.sh deps),
+  copy the port's pango/gdk-pixbuf/atk/gtk patches into `patches/deps/`, add a deps-2 workflow that
+  restores the deps-1 prefix first and runs `scripts/deps.sh DEPS2_TARBALLS DEPS2_LIBS`.
+- Blockers / owner needed: none.
+- Found, not fixed: the GIMP port's repo stores all scripts with mode 644 (worked around with chmod in deps.sh).
+- Notes:
+  - Approach: `scripts/deps.sh` reuses the port's own `env.sh`, `bin/gw-emcc` wrappers and `build-libs.sh`
+    from a checkout at `$GW/port` (`GW=gw/` in the workspace); it takes URLs/sha256 from the port's
+    `sources.txt`/`sources.sha256` and refuses to run if a `patches/deps/*.patch` differs from the port's.
+  - CI tools: the port's `packages.txt` via apt, `meson>=1.6.1` via pip, `node@25.9.0` via npm into
+    `gw/node25` (Meson exe_wrapper in the port's cross file). `ubuntu-24.04` runner.
+  - Build logs per library are in `$GW/build/<lib>.log`; on failure build-libs.sh prints errors + tail 15.
+  - Downloading artifacts from the Codespace needs `productionresultssa30.blob.core.windows.net` allowed.
