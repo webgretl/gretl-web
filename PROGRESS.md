@@ -279,3 +279,26 @@ concrete: file names, commands, error messages, commit hashes.
   - OpenBLAS also compiles `lapack-netlib/SRC/DEPRECATED/*.c` (dgeqrs, dgelqs, ...); the first version of the
     script missed them. Some f2c declarations wrap lines inside the parameter list — match with `\s*`.
   - 4 build cycles this session (one lost to the gmplib.org outage).
+
+### 2026-12-26 — E2: Configure libgretl — done
+- Done: new workflow `.github/workflows/engine.yml` (job `libgretl`) restores the deps1 and numeric prefixes from
+  deps.yml's caches (same keys, fail-on-cache-miss) and runs `scripts/gretl-configure.sh`, which fetches gretl at
+  GRETL_COMMIT into `$GW/gretl`, applies `patches/gretl/*.patch` (none needed) and configures in `$GW/build/gretl`
+  with the port's env.sh. Run **52024334525** (commit 11ec1ee): configure exit 0, all Makefiles + config.h
+  written. Options, environment and results: `docs/notes/gretl-configure.md`. Artifact `gretl-configure`
+  (config.log, config.h, configure.out).
+- State: libgretl is configured, not yet compiled. engine.yml takes ~3 min (setup dominates).
+- Next step: E3 — add a build step to `scripts/gretl-configure.sh` (or a new `scripts/gretl-build.sh` in
+  engine.yml): `make -C $GW/build/gretl/lib` (libgretl static) with output to a log; grep `error:` and
+  `signature mismatch`. First patch needed: `lib/src/clapack_double.h` LAPACK declarations `int` → `void`
+  (see docs/notes/lapack.md). Then recalibrate ROADMAP session estimates (E3 rule).
+- Blockers / owner needed: none.
+- Found, not fixed: gretlcli needs readline (`cli/gretlcli.c` includes it unconditionally); options listed in
+  docs/notes/gretl-configure.md, decide in E5. Because readline is missing, configure prints an advice message
+  instead of its "Configuration:" summary — read configure.out instead.
+- Notes:
+  - The port's `bin/gw-*` wrappers are stored without the execute bit; every script using them must `chmod +x`
+    (deps.sh and gretl-configure.sh do; ci-setup.sh doesn't — changing it would change the dep cache keys).
+  - engine.yml depends on deps.yml's caches existing for the current file hashes; if `vendor/VERSIONS` changes,
+    run deps.yml first (it triggers on the same push) and re-run engine.yml after it finishes.
+  - 2 CI cycles this session.
