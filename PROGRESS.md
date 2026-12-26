@@ -69,3 +69,22 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes: git.code.sf.net (SourceForge) is not reachable from the Codespace sandbox; use the GitHub
   mirror `gretl-project/gretl`. `gh api` needs `api.github.com` allowed. Placeholder files are now in
   `.gitignore`. Library versions go into `vendor/VERSIONS` as S4/S5/E1 add them.
+
+### 2026-12-26 — S3: CI baseline — done
+- Done: `.github/workflows/ci-baseline.yml`, `tests/hello/hello.c`, `scripts/emcc-flags.sh` (commit a0ab97b).
+  Run 52008692403 succeeded on first try: emcc 7.0.5 (8a47696), Node v24.24.0 (emsdk's),
+  output `hello from gretl-web: simd=42 longjmp=42`. Third chunk in one session, at the owner's explicit request.
+- State: workflow runs on push to `dev`/`main` when its own files, `vendor/VERSIONS`, `scripts/emcc-flags.sh`
+  or `tests/hello/**` change. emsdk cached at `~/emsdk`, key `emsdk-Linux-<EMSDK_VERSION>` (saved; a cache
+  *hit* is not yet observed — check it on the next run).
+- Next step: S4 — dependency stack part 1 (glib, libffi shim, zlib, libxml2, pcre2, json-glib) with the port's
+  patches; reuse the emsdk install/cache steps from `ci-baseline.yml`, source `scripts/emcc-flags.sh`.
+- Blockers / owner needed: gretl pin bump to `2118d7a` still undecided (see S2 entry).
+- Found, not fixed: none.
+- Notes:
+  - Codespace `gh` token can't `gh run rerun` ("Resource not accessible by integration"); `workflow_dispatch`
+    only works once the workflow is on `main`. Until then, trigger CI by pushing to `dev`.
+  - Reading logs: `XDG_CACHE_HOME=$TMPDIR/cache gh run view <id> --log > $TMPDIR/run.log` (gh's cache dir is
+    read-only in the sandbox; needs `results-receiver.actions.githubusercontent.com` allowed), then grep.
+  - Current action versions: `actions/checkout@v7`, `actions/cache@v6`.
+  - Flags in `scripts/emcc-flags.sh`: `-fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128 -Werror=incompatible-function-pointer-types`.
