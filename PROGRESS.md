@@ -252,3 +252,30 @@ concrete: file names, commands, error messages, commit hashes.
     (needs api.github.com plus the redirect hosts; without the flag gh refuses the log).
   - OpenBLAS flags go in `COMMON_OPT`, not `CFLAGS` (getarch is host-built with gcc).
   - gretl's configure (E2) should be given `-lopenblas` as its LAPACK/BLAS library.
+
+### 2026-12-26 — E1b: LAPACK return types for wasm — done
+- Done: `scripts/openblas-void.py` (run by `b_openblas` in `scripts/build-numeric.sh` before `make`) gives
+  every LAPACK subroutine in OpenBLAS 0.3.34 the return type `void` (186 files, idempotent, self-checking);
+  `xerbla_` stays `int (char *, integer *, ftnlen)`. Run **52022422363** (commit c6bb98d) passed: whole-archive
+  link of libopenblas.a reports **0 signature mismatches** (was 111), and the smoke test now includes LAPACK:
+  PASS ddot, dgesv, dpotrf, dsyev, fftw, gmp, mpfr. Prefix cache `numeric-<hash>` saved; artifact `numeric-prefix`.
+  Details and reasons: `docs/notes/lapack.md`.
+- State: E1 complete (E1a + E1b). Libraries for E2 are in artifact `numeric-prefix` (job `numeric`); the GTK
+  stack is in `deps2-prefix`.
+- Next step: E2 — configure libgretl. Restore `numeric-prefix` (and `deps1-prefix` for glib/libxml2/zlib) into
+  one prefix, give gretl's configure `-lopenblas` as its LAPACK/BLAS library.
+- Blockers / owner needed: none. FYI: gmp is now fetched from ftp.gnu.org instead of gmplib.org, which
+  refused connections from the CI runner (run 52021203873, 4 × curl timeouts); same pinned sha256.
+- Found, not fixed: deps1/deps2 cache keys hash all of `deps.yml`/`deps.sh`/`VERSIONS`, so numeric-only
+  edits rebuild the GTK stack (~11 min CI); see the E1 entry.
+- Notes:
+  - **E3 must patch gretl's `lib/src/clapack_double.h`**: it declares 327 LAPACK routines `int`; under wasm they
+    must be `void` (`patches/gretl/`, `#ifdef __EMSCRIPTEN__`). gretl never uses those return values
+    (checked lib/src, plugin, cli at 2118d7a). Treat any wasm-ld `function signature mismatch` warning in the
+    gretl link as a bug: it becomes a runtime trap.
+  - Programs linking OpenBLAS need memory growth: the default 16 MB heap gave `Aborted(OOM)` on the first
+    LAPACK call. The smoke test uses the port's link.sh settings
+    (`-sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=2MB`).
+  - OpenBLAS also compiles `lapack-netlib/SRC/DEPRECATED/*.c` (dgeqrs, dgelqs, ...); the first version of the
+    script missed them. Some f2c declarations wrap lines inside the parameter list — match with `\s*`.
+  - 4 build cycles this session (one lost to the gmplib.org outage).

@@ -28,7 +28,7 @@ within the budget. Recalibrate after chunk E3, once real session costs are known
 |---|---|---|---|---|
 | E1 | Numeric libraries | LAPACK/BLAS (choice recorded in `docs/notes/lapack.md`), fftw3, gmp, mpfr build with the port's flags and are cached | S4 | split |
 | E1a | Numeric libraries build | OpenBLAS 0.3.34 (C LAPACK), fftw3, gmp, mpfr build in CI job `numeric` and are cached; BLAS/fftw/gmp/mpfr smoke test passes in Node | S4 | done |
-| E1b | LAPACK return types for wasm | One return-type convention across OpenBLAS's C LAPACK (`int` for LAPACK, `void` for BLAS; see `docs/notes/lapack.md`): a `--whole-archive` link of `libopenblas.a` shows no signature mismatches and the smoke test with `-DWITH_LAPACK` passes | E1a | todo |
+| E1b | LAPACK return types for wasm | One return-type convention across OpenBLAS's C LAPACK (`int` for LAPACK, `void` for BLAS; see `docs/notes/lapack.md`): a `--whole-archive` link of `libopenblas.a` shows no signature mismatches and the smoke test with `-DWITH_LAPACK` passes | E1a | done |
 | E2 | Configure libgretl | gretl's `configure` succeeds for emscripten with `--disable-gui --disable-www --disable-openmp --without-mpi --without-odbc --without-libR`; options and any patches recorded | E1b | todo |
 | E3 | Compile libgretl | `libgretl` builds as a static library; any patches are in `patches/gretl/`. **Recalibrate the roadmap's session estimates here** | E2 | todo |
 | E4 | Plugins, static | All of gretl's plugins build and are reachable through a static `dlopen`/`dlsym` table (modelled on the port's `gwdl.c`) | E3 | todo |
