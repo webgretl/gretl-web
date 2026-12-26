@@ -88,3 +88,13 @@ concrete: file names, commands, error messages, commit hashes.
     read-only in the sandbox; needs `results-receiver.actions.githubusercontent.com` allowed), then grep.
   - Current action versions: `actions/checkout@v7`, `actions/cache@v6`.
   - Flags in `scripts/emcc-flags.sh`: `-fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128 -Werror=incompatible-function-pointer-types`.
+
+### 2026-12-26 — S2 follow-up: gretl pin bump — done
+- Done: owner approved bumping `GRETL_COMMIT` in `vendor/VERSIONS` from `1d4772a` to `2118d7a`
+  (2026-12-26, "apply Mikhail Nezhinsky's patch (bug #350 Wrong critical values)").
+- State: nothing builds gretl yet, so no other changes needed. This push re-runs `ci-baseline`
+  (it watches `vendor/VERSIONS`), which should show an emsdk cache hit.
+- Next step: S4 (unchanged).
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes: the plan's analysis was done on `1d4772a`; the one-commit difference doesn't affect it.

@@ -3,7 +3,7 @@
 
 # gretl — official GitHub mirror of the SourceForge repo (version 2026e-git)
 GRETL_REPO=https://github.com/gretl-project/gretl
-GRETL_COMMIT=1d4772a1b73108344209fb9cbe8eef5ecadb5134   # 2026-12-25, the commit analysed in docs/gretl-web-plan.md
+GRETL_COMMIT=2118d7af7b7048b5a1d88dcb9111f32ae2250923   # 2026-12-26, includes fix for bug #350 (wrong critical values); bumped from 1d4772a (the commit analysed in docs/gretl-web-plan.md) with owner approval
 
 # Unofficial GIMP WebAssembly port — source of the GTK stack and inherited patches (patches/deps/)
 GIMP_PORT_REPO=https://github.com/wangyenshu/gimp-web
