@@ -167,3 +167,32 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes:
   - Artifact downloads go to a varying host (`productionresultssa<N>.blob.core.windows.net`); to list a
     prefix's libraries, grep the deps2 "Summary" step in the run log instead of downloading.
+
+### 2026-12-26 — S6: GTK smoke test — stopped (CI result pending)
+- Done (commit 1c1de39): third job `gtk-smoke` in `.github/workflows/deps.yml` (needs deps2; restores the
+  `deps2-prefix` artifact, runs `scripts/ci-setup.sh`, then `scripts/gtk-smoke.sh`). `scripts/gtk-smoke.sh`
+  runs the port's own `build-test.sh` (test-gtk.c + its runtime, `link.sh`, checksigs, mkimage) into
+  `$GW/t/web`, then `tests/gtk-smoke.mjs`, which uses the port's `tests/driver.mjs` (puppeteer-core →
+  `/usr/bin/google-chrome`) to open `test.html`, wait ≤60 s for a visible "GTK on wasm" window, screenshot,
+  and try clicking "Click me" (looks for `clicked 1` in the console; not required to pass). Fails on
+  page/worker errors (`!!`/`W!`). Artifact `gtk-smoke`: `gw/t/*.png`, `gw/t/gtk-smoke.log`,
+  `gw/build-test.log` (uploaded even on failure).
+  Also: bzip2 added at the front of `DEPS2_*` (build-test.sh links `-lbz2`); `PUPPETEER_CORE_VERSION=26.3.0`
+  in `vendor/VERSIONS`, installed by ci-setup.sh. These changed the cache keys, so this run rebuilds
+  deps1 and deps2 (~11 min) before the smoke test. Seventh chunk this session, at the owner's request.
+- State: run **52012689417** (commit 1c1de39): deps1 passed; deps2 still running at 21:50 UTC when the
+  session stopped (10-minute CI wait rule). gtk-smoke not yet run.
+- Next step: check run 52012689417:
+  `gh api repos/webgretl/gretl-web/actions/runs/52012689417/jobs --jq '.jobs[]|.name+": "+.conclusion+" | "+([.steps[]|select(.conclusion=="failure")|.name]|join(","))'`
+  On failure: `XDG_CACHE_HOME=$TMPDIR/cache gh run view 52012689417 --log-failed > $TMPDIR/f.log`, grep
+  `FAIL |error:|undefined symbol|!!`. gtk-smoke prints build errors itself and the first 20 error lines of
+  the browser log. On success, look at the screenshot (download artifact `gtk-smoke`; the
+  `productionresultssa<N>.blob.core.windows.net` host varies, read it from the sandbox violation), then mark S6 done.
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes:
+  - Untested guesses in tests/gtk-smoke.mjs: `k.display.wins[].{visible,title,x,y,w,h}` (taken from the
+    port's tests/page.mjs) and window coordinates being relative to `#s`. If only the click fails, the test
+    still passes with "(click not confirmed)".
+  - Chrome must support JSPI (stable Chrome on ubuntu-24.04 runners does).
+  - `gh` calls from the Codespace need `api.github.com` allowed in the sandbox.
