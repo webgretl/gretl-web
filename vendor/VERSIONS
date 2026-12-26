@@ -28,3 +28,8 @@ DEPS2_LIBS="bzip2 png jpeg xz tiff expat fribidi freetype fontconfig harfbuzz pi
 MESON_MIN_VERSION=1.6.1
 NODE_BUILD_VERSION=25.9.0   # Meson's exe_wrapper in the port's cross file; runs browser tests
 PUPPETEER_CORE_VERSION=26.3.0   # browser tests drive /usr/bin/google-chrome
+# Numeric libraries (E1). Not in the GIMP port: URLs in vendor/sources.txt, sums in
+# vendor/sources.sha256 (same format as the port's), recipes in scripts/build-numeric.sh.
+# Choice of BLAS/LAPACK: docs/notes/lapack.md.
+NUMERIC_TARBALLS="OpenBLAS-0.3.34.tar.gz fftw-3.3.11.tar.gz gmp-6.3.0.tar.xz mpfr-4.2.2.tar.xz"
+NUMERIC_LIBS="openblas fftw gmp mpfr"

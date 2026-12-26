@@ -1,7 +1,8 @@
 name: deps
 
 # Dependency stack: part 1 (S4: glib, json-glib, libxml2, ...) then part 2 (S5: cairo, pango, GTK, ...),
-# then the GTK smoke test in headless Chrome (S6).
+# then the GTK smoke test in headless Chrome (S6). Independent job: numeric libraries (E1:
+# OpenBLAS with its C LAPACK, fftw3, gmp, mpfr), in a prefix of their own (artifact numeric-prefix).
 # Each job's prefix is cached; part 2 starts from part 1's artifact.
 on:
   workflow_dispatch:
@@ -15,6 +16,10 @@ on:
       - patches/deps/**
       - scripts/gtk-smoke.sh
       - tests/gtk-smoke.mjs
+      - scripts/build-numeric.sh
+      - vendor/sources.*
+      - scripts/numeric-smoke.sh
+      - tests/numeric-smoke.c
 
 env:
   GW: ${{ github.workspace }}/gw
@@ -54,6 +59,46 @@ jobs:
         with:
           name: deps1-prefix
           path: deps1-prefix.tar.gz
+          retention-days: 30
+
+  numeric:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read emsdk version
+        run: . vendor/VERSIONS && echo "EMSDK_VERSION=$EMSDK_VERSION" >> "$GITHUB_ENV"
+      - name: Cache prefix
+        id: cache-prefix
+        uses: actions/cache@v6
+        with:
+          path: gw/prefix
+          key: numeric-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-numeric.sh', 'scripts/numeric-smoke.sh', 'tests/numeric-smoke.c', 'scripts/ci-setup.sh', '.github/workflows/deps.yml') }}
+      - name: Cache emsdk
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
+      - name: Set up
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        run: scripts/ci-setup.sh
+      - name: Build
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        run: scripts/deps.sh NUMERIC_TARBALLS NUMERIC_LIBS scripts/build-numeric.sh
+      - name: Smoke test in Node
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        run: scripts/numeric-smoke.sh
+      - name: Summary
+        run: |
+          { echo "### numeric (prefix cache hit: ${{ steps.cache-prefix.outputs.cache-hit }})"
+            echo '```'; ls -l gw/prefix/lib/*.a | awk '{print $5, $9}'; ls gw/prefix/lib/pkgconfig; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l gw/prefix/lib/*.a | awk '{print $5, $9}'
+          tar czf numeric-prefix.tar.gz -C gw prefix
+      - uses: actions/upload-artifact@v7
+        with:
+          name: numeric-prefix
+          path: numeric-prefix.tar.gz
           retention-days: 30
 
   deps2:

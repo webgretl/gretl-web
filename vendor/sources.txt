@@ -1,0 +1,4 @@
+https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.34/OpenBLAS-0.3.34.tar.gz
+https://www.fftw.org/fftw-3.3.11.tar.gz
+https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+https://www.mpfr.org/mpfr-4.2.2/mpfr-4.2.2.tar.xz
