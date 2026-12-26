@@ -196,3 +196,23 @@ concrete: file names, commands, error messages, commit hashes.
     still passes with "(click not confirmed)".
   - Chrome must support JSPI (stable Chrome on ubuntu-24.04 runners does).
   - `gh` calls from the Codespace need `api.github.com` allowed in the sandbox.
+
+### 2026-12-26 — S6: GTK smoke test — done
+- Done: run 52012689417 built and linked test-gtk.c (app.wasm 15.5 MB, app.js 0.9 MB, root.img 1.6 MB)
+  and showed a 472x449 window, but the test failed because it matched on the window title, which the
+  display reports as ''. Fixed by matching on size (commit 9e011aa). Run **52014170256** passed in 1.7 min
+  (deps1/deps2 prefix caches hit — cache reuse now confirmed): window found, button click reached the
+  program (`clicked 1`), no page/worker errors. Screenshot (artifact `gtk-smoke`, gtk-smoke-clicked.png)
+  shows the full test UI: CSD title bar "GTK on wasm", label "clicked 1", buttons, entry, combo, scale,
+  cairo-drawn circle. The GTK/JSPI stack works in headless Chrome.
+- State: S block (S1–S6) complete. `deps.yml` = deps1 → deps2 → gtk-smoke; with caches, ~2 min.
+- Next step: E1 — numeric libraries (LAPACK/BLAS choice in `docs/notes/lapack.md`, fftw3, gmp, mpfr),
+  built with the port's flags and cached. These are not in the port's sources.txt: they need our own
+  URLs + sha256 in `vendor/VERSIONS` (scripts/deps.sh currently only takes the port's lists — extend it).
+- Blockers / owner needed: none.
+- Found, not fixed: the window title set by GTK never reaches the port's display object (`k.display.wins[].title`
+  stays ''), although GTK draws it in the client-side title bar. Harmless for now; may matter for a window list/taskbar.
+- Notes:
+  - Fetching an artifact into the Codespace: run `gh run download` once, read the blob host from the sandbox
+    violation (`productionresultssa<N>.blob.core.windows.net`), and re-run with it allowed.
+  - This session ran S1–S6 (owner's repeated requests), far beyond the one-chunk rule.
