@@ -1,6 +1,7 @@
 name: deps
 
-# Dependency stack: part 1 (S4: glib, json-glib, libxml2, ...) then part 2 (S5: cairo, pango, GTK, ...).
+# Dependency stack: part 1 (S4: glib, json-glib, libxml2, ...) then part 2 (S5: cairo, pango, GTK, ...),
+# then the GTK smoke test in headless Chrome (S6).
 # Each job's prefix is cached; part 2 starts from part 1's artifact.
 on:
   workflow_dispatch:
@@ -12,6 +13,8 @@ on:
       - scripts/deps.sh
       - scripts/ci-setup.sh
       - patches/deps/**
+      - scripts/gtk-smoke.sh
+      - tests/gtk-smoke.mjs
 
 env:
   GW: ${{ github.workspace }}/gw
@@ -96,4 +99,41 @@ jobs:
         with:
           name: deps2-prefix
           path: deps2-prefix.tar.gz
+          retention-days: 30
+
+  gtk-smoke:
+    # S6: the port's test-gtk.c, built against the deps2 prefix, run in headless Chrome.
+    needs: deps2
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read emsdk version
+        run: . vendor/VERSIONS && echo "EMSDK_VERSION=$EMSDK_VERSION" >> "$GITHUB_ENV"
+      - name: Cache emsdk
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
+      - name: Restore prefix
+        uses: actions/download-artifact@v8
+        with:
+          name: deps2-prefix
+      - name: Set up
+        run: |
+          mkdir -p gw && tar xzf deps2-prefix.tar.gz -C gw
+          scripts/ci-setup.sh
+      - name: Build and run in Chrome
+        run: scripts/gtk-smoke.sh
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### GTK smoke test"; echo '```'; tail -5 gw/t/gtk-smoke.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gtk-smoke
+          path: |
+            gw/t/*.png
+            gw/t/gtk-smoke.log
+            gw/build-test.log
           retention-days: 30

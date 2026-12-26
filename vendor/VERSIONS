@@ -21,9 +21,10 @@ EMSDK_VERSION=7.0.5
 # Part 1 (S4). DEPS1_LIBS are build-libs.sh names, in build order.
 DEPS1_TARBALLS="zlib-1.3.2.tar.gz libxml2-2.14.6.tar.xz pcre2-10.46.tar.bz2 glib-2.88.1.tar.xz json-glib-1.10.8.tar.xz"
 DEPS1_LIBS="resolv ffi zlib xml2 pcre2 glib jsonglib"
-# Part 2 (S5): the GTK stack. png/jpeg/xz/tiff/expat/epoxy are included because the port builds them first.
-DEPS2_TARBALLS="v1.6.58.tar.gz libjpeg-turbo-3.1.2.tar.gz xz-5.8.3.tar.xz tiff-4.7.1.tar.xz expat-2.7.3.tar.xz fribidi-1.0.16.tar.xz freetype-2.13.3.tar.xz fontconfig-2.17.1.tar.xz harfbuzz-11.5.1.tar.xz pixman-0.46.4.tar.xz cairo-1.18.4.tar.xz pango-1.57.1.tar.xz gdk-pixbuf-2.42.12.tar.xz atk-2.38.0.tar.xz 1.5.10.tar.gz gtk-3.24.52.tar.xz"
-DEPS2_LIBS="png jpeg xz tiff expat fribidi freetype fontconfig harfbuzz pixman cairo pango pixbuf atk epoxy gtk"
+# Part 2 (S5): the GTK stack. bzip2 (linked by the port's GTK test, S6) and png/jpeg/xz/tiff/expat/epoxy are included because the port builds them first.
+DEPS2_TARBALLS="bzip2-1.0.8.tar.gz v1.6.58.tar.gz libjpeg-turbo-3.1.2.tar.gz xz-5.8.3.tar.xz tiff-4.7.1.tar.xz expat-2.7.3.tar.xz fribidi-1.0.16.tar.xz freetype-2.13.3.tar.xz fontconfig-2.17.1.tar.xz harfbuzz-11.5.1.tar.xz pixman-0.46.4.tar.xz cairo-1.18.4.tar.xz pango-1.57.1.tar.xz gdk-pixbuf-2.42.12.tar.xz atk-2.38.0.tar.xz 1.5.10.tar.gz gtk-3.24.52.tar.xz"
+DEPS2_LIBS="bzip2 png jpeg xz tiff expat fribidi freetype fontconfig harfbuzz pixman cairo pango pixbuf atk epoxy gtk"
 # Build tools (as the port uses them)
 MESON_MIN_VERSION=1.6.1
-NODE_BUILD_VERSION=25.9.0   # Meson's exe_wrapper in the port's cross file
+NODE_BUILD_VERSION=25.9.0   # Meson's exe_wrapper in the port's cross file; runs browser tests
+PUPPETEER_CORE_VERSION=26.3.0   # browser tests drive /usr/bin/google-chrome

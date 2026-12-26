@@ -17,5 +17,5 @@ git -C "$GW/port" checkout -q FETCH_HEAD
 sudo apt-get update -qq > /dev/null
 xargs sudo apt-get install -qq -y --no-install-recommends < "$GW/port/packages.txt" > "$GW/apt.log" 2>&1 || { tail -40 "$GW/apt.log"; exit 1; }
 python3 -m pip install -q --break-system-packages "meson>=$MESON_MIN_VERSION"
-npm install -s --prefix "$GW/node25" "node@$NODE_BUILD_VERSION"
+npm install -s --prefix "$GW/node25" "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
 echo "meson $(meson --version), node $("$GW/node25/node_modules/node/bin/node" --version), emcc $EMSDK_VERSION"
