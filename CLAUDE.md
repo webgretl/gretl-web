@@ -55,6 +55,9 @@ time left to leave better notes.
   - Don't print large source files. Read the relevant line ranges.
   - Run long builds in GitHub Actions (CI), not in the session, whenever the chunk allows.
     Check the result afterwards by reading the job summary or the end of the log.
+  - Never wait on a CI run longer than about 10 minutes. If it is still running, record the
+    run ID and the exact command to check it in `PROGRESS.md`, end the session, and let the
+    next session check the result.
   - Don't repeat investigations recorded in `PROGRESS.md` or `docs/notes/`. Trust and
     reuse them.
   - Prefer one well-chosen web search to several speculative ones.
