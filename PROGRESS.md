@@ -124,3 +124,28 @@ concrete: file names, commands, error messages, commit hashes.
     `gw/node25` (Meson exe_wrapper in the port's cross file). `ubuntu-24.04` runner.
   - Build logs per library are in `$GW/build/<lib>.log`; on failure build-libs.sh prints errors + tail 15.
   - Downloading artifacts from the Codespace needs `productionresultssa30.blob.core.windows.net` allowed.
+
+### 2026-12-26 — S5: Dependency stack in CI, part 2 — stopped (CI result pending)
+- Done: merged the deps workflows into `.github/workflows/deps.yml` (jobs `deps1` → `deps2`; deps2 starts
+  from the `deps1-prefix` artifact); shared setup moved to `scripts/ci-setup.sh` (emsdk if not cached,
+  port checkout, apt/pip/npm tools); `DEPS2_TARBALLS`/`DEPS2_LIBS` in `vendor/VERSIONS`; port patches for
+  pango, gdk-pixbuf, atk, gtk copied unchanged into `patches/deps/` (commits 06527b7, e346bcd).
+  Fifth chunk this session, at the owner's explicit request; stopped on the owner's instruction
+  without waiting for CI.
+- State: run **52010907484** (commit e346bcd) was in progress (deps1 running) when the session ended.
+  The first run, 52010816165, never started: `hashFiles()` in workflow-level `env:` is not allowed
+  (fixed by putting it directly in the cache `key:`s; 1 of 3 fix attempts used).
+- Next step: check run 52010907484:
+  `gh api repos/webgretl/gretl-web/actions/runs/52010907484/jobs --jq '.jobs[]|.name+": "+.conclusion'`,
+  then on failure `XDG_CACHE_HOME=$TMPDIR/cache gh run view 52010907484 --log-failed > $TMPDIR/f.log`
+  and grep for `FAIL |error:|undefined symbol` (build-libs.sh prints errors + tail 15 of the failing lib).
+  If both jobs pass: download `deps2-prefix`, confirm libgtk-3.a, libgdk-3.a, libpango-1.0.a, libcairo.a,
+  libgdk_pixbuf-2.0.a, libatk-1.0.a are present, then mark S5 done.
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes:
+  - DEPS2_LIBS order (port names): png jpeg xz tiff expat fribidi freetype fontconfig harfbuzz pixman cairo
+    pango pixbuf atk epoxy gtk. jpeg/xz/tiff are only there because the port builds them before gdk-pixbuf;
+    they could be dropped later if gretl doesn't need them.
+  - libpng and libepoxy tarballs are named `v1.6.58.tar.gz` and `1.5.10.tar.gz` in the port's lists.
+  - deps1 cache key now includes `scripts/ci-setup.sh` and `deps.yml`, so this run rebuilds part 1 (~4 min).
