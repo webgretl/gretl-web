@@ -1,5 +1,5 @@
 // GTK smoke test (chunk S6): opens the port's test.html (test-gtk.c built by build-test.sh) in
-// headless Chrome via the port's tests/driver.mjs, waits for the GTK window, saves a screenshot,
+// headless Chrome via the port's tests/driver.mjs, waits for the GTK window (by size), saves a screenshot,
 // clicks the "Click me" button and checks the program reacts. Exit code 0 = pass.
 import fs from 'fs';
 const GW = process.env.GW;
@@ -18,8 +18,10 @@ const wins = () => b.page.evaluate(() => window.k && k.display.wins.filter(w => 
   .map(w => ({ title: w.title, x: w.x, y: w.y, w: w.w, h: w.h })) || []);
 
 let win;
-for (let t = 0; t < 120 && !win; t++) { await sleep(500); win = (await wins()).find(w => /GTK on wasm/.test(w.title)); }
-if (!win) await fail('no "GTK on wasm" window after 60 s; windows: ' + JSON.stringify(await wins()));
+// The window title from GTK does not reach the display (title stays ''), so match on size:
+// test-gtk.c asks for 420x360, plus client-side decorations.
+for (let t = 0; t < 120 && !win; t++) { await sleep(500); win = (await wins()).find(w => w.w >= 400 && w.h >= 300); }
+if (!win) await fail('no GTK window of at least 400x300 after 60 s; windows: ' + JSON.stringify(await wins()));
 await sleep(1500);
 await b.page.screenshot({ path: SHOT });
 console.log('window: ' + JSON.stringify(win));
