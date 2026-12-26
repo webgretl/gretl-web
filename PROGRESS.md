@@ -149,3 +149,21 @@ concrete: file names, commands, error messages, commit hashes.
     they could be dropped later if gretl doesn't need them.
   - libpng and libepoxy tarballs are named `v1.6.58.tar.gz` and `1.5.10.tar.gz` in the port's lists.
   - deps1 cache key now includes `scripts/ci-setup.sh` and `deps.yml`, so this run rebuilds part 1 (~4 min).
+
+### 2026-12-26 — S5: Dependency stack in CI, part 2 — done
+- Done: run 52010907484 (commit e346bcd) passed: deps1 3.5 min, deps2 ~7.5 min. Build times (s): png 4,
+  jpeg 16, xz 64, tiff 32, expat 20, fribidi 6, freetype 7, fontconfig 21, harfbuzz 63, pixman 12,
+  cairo 30, pango 10, pixbuf 9, atk 6, epoxy 6, gtk 88. No fixes needed beyond the workflow-file one.
+- State: artifact `deps2-prefix` (26.9 MB, 30 days) holds the full prefix (parts 1+2): libgtk-3.a,
+  libgdk-3.a, libgailutil-3.a, libpango-1.0/pangocairo/pangoft2, libcairo(+gobject, script-interpreter),
+  libgdk_pixbuf-2.0.a, libatk-1.0.a, libharfbuzz(+subset), libfreetype, libfontconfig, libfribidi,
+  libpixman-1, libepoxy, libpng16, libjpeg, libtiff, liblzma, libexpat, plus all of part 1.
+  Prefix caches `deps1-<hash>`/`deps2-<hash>` saved (hits not yet observed).
+- Next step: S6 — GTK smoke test: build the port's `test-gtk.c` against `deps2-prefix` (see the port's
+  `build-test.sh`, `test.html`, `link.sh`, runtime/), run it in headless Chrome in CI (port uses
+  puppeteer-core@26.3.0 + node 25.9.0), save a screenshot as an artifact.
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes:
+  - Artifact downloads go to a varying host (`productionresultssa<N>.blob.core.windows.net`); to list a
+    prefix's libraries, grep the deps2 "Summary" step in the run log instead of downloading.
