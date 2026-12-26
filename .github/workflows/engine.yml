@@ -1,0 +1,63 @@
+name: engine
+
+# libgretl for WebAssembly (E chunks). Reuses the prefixes built by deps.yml through their caches
+# (same keys as there, so deps.yml must have run for the current files): deps1 (glib, libxml2, zlib,
+# json-glib, ...) and numeric (OpenBLAS, fftw3, gmp, mpfr). Editing this file doesn't rebuild them.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev, main]
+    paths:
+      - .github/workflows/engine.yml
+      - scripts/gretl-*.sh
+      - patches/gretl/**
+      - vendor/VERSIONS
+
+env:
+  GW: ${{ github.workspace }}/gw
+
+jobs:
+  libgretl:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read emsdk version
+        run: . vendor/VERSIONS && echo "EMSDK_VERSION=$EMSDK_VERSION" >> "$GITHUB_ENV"
+      - name: Restore deps1 prefix
+        uses: actions/cache/restore@v6
+        with:
+          path: gw/prefix
+          key: deps1-${{ hashFiles('vendor/VERSIONS', 'scripts/deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+          fail-on-cache-miss: true
+      - name: Keep deps1 prefix
+        run: mv gw/prefix gw/prefix-deps1
+      - name: Restore numeric prefix
+        uses: actions/cache/restore@v6
+        with:
+          path: gw/prefix
+          key: numeric-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-numeric.sh', 'scripts/openblas-void.py', 'scripts/ci-setup.sh', '.github/workflows/deps.yml') }}
+          fail-on-cache-miss: true
+      - name: Merge prefixes
+        run: cp -a gw/prefix-deps1/. gw/prefix/ && rm -rf gw/prefix-deps1 && ls gw/prefix/lib/*.a | xargs -n1 basename | tr '\n' ' '
+      - name: Cache emsdk
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
+      - name: Set up
+        run: scripts/ci-setup.sh
+      - name: Configure gretl
+        run: scripts/gretl-configure.sh 2>&1 | tee gw/gretl-configure.out; exit ${PIPESTATUS[0]}
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### gretl configure"; echo '```'; tail -60 gw/gretl-configure.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gretl-configure
+          path: |
+            gw/build/gretl/config.log
+            gw/build/gretl/config.h
+            gw/build/gretl/configure.out
+          retention-days: 30
