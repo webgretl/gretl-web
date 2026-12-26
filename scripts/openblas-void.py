@@ -27,7 +27,7 @@ def rewrite(path, fn):
 
 DEF_INT = re.compile(r'^/\* Subroutine \*/ int ([a-z0-9_]+_)\(', re.M)
 EXTERN = re.compile(r'\bextern\s+(/\* Subroutine \*/\s+)?(int|void)\s+[^;]*;')
-XERBLA2 = re.compile(r'xerbla_\(char \*, integer \*\)')
+XERBLA2 = re.compile(r'xerbla_\(\s*char \*,\s*integer\s*\*\s*\)')
 XCALL2 = re.compile(r'xerbla_\("([A-Za-z0-9_]+)", ([^,()]+(?:\([^()]*\))?)\)')
 
 def netlib(s):
@@ -59,16 +59,15 @@ def netlib(s):
         return (pre + 'void ' + ','.join(others).strip() + '; ' + out) if others else out
     s = EXTERN.sub(ext, s)
     # a few files declare and call xerbla_ with two arguments
-    if XERBLA2.search(s):
-        s = XERBLA2.sub('xerbla_(char *, integer *, ftnlen)', s)
-        s = XCALL2.sub(lambda c: f'xerbla_("{c.group(1)}", {c.group(2)}, (ftnlen){len(c.group(1))})', s)
+    s = XERBLA2.sub('xerbla_(char *, integer *, ftnlen)', s)
+    s = XCALL2.sub(lambda c: f'xerbla_("{c.group(1)}", {c.group(2)}, (ftnlen){len(c.group(1))})', s)
     return s
 
 def interface(s):
     s = re.sub(r'^int NAME\(', 'void NAME(', s, flags=re.M)
     return re.sub(r'\breturn 0;', 'return;', s)
 
-netlib_files = sorted(glob.glob(f'{top}/lapack-netlib/SRC/*.c'))
+netlib_files = sorted(glob.glob(f'{top}/lapack-netlib/SRC/**/*.c', recursive=True))   # incl. DEPRECATED/
 for f in netlib_files:
     rewrite(f, netlib)
 iface = sorted(glob.glob(f'{top}/interface/lapack/*.c'))
@@ -89,6 +88,8 @@ for f in netlib_files:
         rt = e.group(2)
         for n in re.findall(r'(?:^|,|\s)([a-z][a-z0-9_]*_)\(', e.group(0)[len('extern'):]):
             types.setdefault(n, set()).add(rt)
+    if XERBLA2.search(s) or XCALL2.search(s):
+        types.setdefault('xerbla_', set()).add('two-argument')
 bad = {n: t for n, t in types.items() if len(t) > 1 or (n != 'xerbla_' and t == {'int'})}
 print(f'openblas-void: {changed} files changed; {len(types)} names checked; '
       f'conflicts: {" ".join(sorted(bad)) or "none"}')
