@@ -216,3 +216,39 @@ concrete: file names, commands, error messages, commit hashes.
   - Fetching an artifact into the Codespace: run `gh run download` once, read the blob host from the sandbox
     violation (`productionresultssa<N>.blob.core.windows.net`), and re-run with it allowed.
   - This session ran S1–S6 (owner's repeated requests), far beyond the one-chunk rule.
+
+### 2026-12-26 — E1: Numeric libraries — split (E1a done, E1b todo)
+- Done: commits 3cd8373 644e64f: CI job `numeric` in `.github/workflows/deps.yml` (independent
+  of deps1/deps2) builds OpenBLAS 0.3.34 (`TARGET=WASM128_GENERIC C_LAPACK=1 NOFORTRAN=1`, single-threaded),
+  fftw 3.3.11, gmp 6.3.0, mpfr 4.2.2 with the port's env.sh flags (`scripts/build-numeric.sh`), caches the
+  prefix (`numeric-<hash>`) and uploads artifact `numeric-prefix` (only these libs + headers + .pc).
+  `scripts/numeric-smoke.sh` + `tests/numeric-smoke.c` run in Node: run **52016937138** passed —
+  PASS ddot, fftw, gmp, mpfr. Build times (s): openblas 145, fftw 62, gmp 55, mpfr 36. Sizes:
+  libopenblas_wasm128-r0.3.34.a 10.8 MB (libopenblas.a is a symlink), libfftw3.a 1.1 MB, libgmp.a 0.8 MB,
+  libmpfr.a 0.7 MB. LAPACK choice and reasons: `docs/notes/lapack.md`.
+  Our own tarball pins: `vendor/sources.txt` + `vendor/sources.sha256` (port's format); `scripts/deps.sh`
+  now also looks there and takes an optional 3rd arg (build script). `NUMERIC_TARBALLS/NUMERIC_LIBS` in VERSIONS.
+- State: E1a done. LAPACK is **not usable yet**: OpenBLAS's C LAPACK mixes `int` and `void` return types
+  for the same routines (defs vs extern decls; its `interface/lapack` overrides are `int`), and gretl's
+  `clapack_double.h` declares 327 routines `int`. On wasm each mismatch is a trap. Whole-archive link of
+  libopenblas.a: **111 symbols** mismatched (list in artifact `numeric-smoke` of run 52016937138,
+  `openblas-mismatches.txt`, details in `openblas-whole.log`). First run (52015500079) also showed
+  `wasm-opt` "parse exception: popping from empty stack" when LAPACK calls were linked (maybe the mismatch stubs).
+- Next step: E1b. Download artifact `numeric-smoke` from run 52016937138 (blob-host trick below), read the
+  mismatch list, then write the build-time normalisation proposed in `docs/notes/lapack.md` (LAPACK → `int`,
+  BLAS → `void`) as a step in `b_openblas` before `make`. Check gretl's own BLAS declarations first
+  (grep `dgemm_\|ddot_` in gretl's lib/src). Done when numeric-smoke reports 0 mismatches and passes with
+  `-DWITH_LAPACK` added to its emcc line. Source tarball for local inspection: no emsdk in the Codespace;
+  `curl` the OpenBLAS tarball into the scratchpad (github.com + release-assets.githubusercontent.com).
+- Blockers / owner needed: none. (If the normalisation gets out of hand, the alternative — LLVM flang for
+  wasm compiling reference LAPACK — is a new toolchain and would need the owner's go-ahead.)
+- Found, not fixed: every edit to `deps.yml`, `scripts/deps.sh` or `VERSIONS` changes the deps1/deps2 cache
+  keys and rebuilds the GTK stack (~11 min of CI). Consider narrowing those keys (e.g. hash only the
+  DEPS* lines) in a later housekeeping chunk.
+- Notes:
+  - The `numeric` job always runs setup + smoke test (also on a prefix-cache hit); the cache key leaves
+    out the test files, so changing only the test does not rebuild the libraries.
+  - Job logs: `gh api --allow-escape-sequences repos/webgretl/gretl-web/actions/jobs/<job id>/logs`
+    (needs api.github.com plus the redirect hosts; without the flag gh refuses the log).
+  - OpenBLAS flags go in `COMMON_OPT`, not `CFLAGS` (getarch is host-built with gcc).
+  - gretl's configure (E2) should be given `-lopenblas` as its LAPACK/BLAS library.

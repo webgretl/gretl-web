@@ -11,11 +11,28 @@ static.** One library, `libopenblas.a`, gives BLAS, CBLAS and the full reference
 - **Upstream wasm support.** OpenBLAS has a `WASM128_GENERIC` target (README "WASM"): SIMD128
   kernels for SGEMM/DGEMM, DAXPY, DDOT, DSUM, DROT; generic C for the rest. It matches our
   `-msimd128`.
-- **Calling convention.** The C-translated routines take no hidden string-length arguments
-  (e.g. `void dgesvd_(char *jobu, char *jobvt, integer *m, ...)`), which is how gretl's
-  `clapack_double.h` declares them, so direct calls should not hit wasm signature mismatches.
-  E3 must still check the link for `function signature mismatch` warnings (`void` vs `int`
-  return types are a possible source).
+- **Calling convention — open problem (chunk E1b).** On wasm a direct call whose declared
+  return type differs from the definition's becomes a trap (wasm-ld: `function signature
+  mismatch`). Native builds never notice. Run 52015500079 (OpenBLAS 0.3.34) found:
+  - the C LAPACK in `lapack-netlib/SRC` defines 1857 routines `void` but 42 `int`
+    (e.g. `cgesv_`, `cgedmd_`); its files hold 4554 `extern ... void` and 1212 `extern ... int`
+    declarations, so callers disagree (e.g. `dlarft.c` declares `dlacpy_` as `int`, `dlacpy.c`
+    defines it `void`; `dlarft_lvl2` declares BLAS `dgemv_` as `int`, OpenBLAS defines it `void`);
+  - OpenBLAS's optimised LAPACK in `interface/lapack/*.c` (getrf, getrs, gesv, potrf, potri,
+    lauum, trtri, trtrs, laswp, ...) is `int NAME(...)`;
+  - gretl's `lib/src/clapack_double.h` declares 327 LAPACK routines `int` (old CLAPACK style),
+    7 `void`.
+  The link of the smoke test then also failed in `wasm-opt` ("parse exception: popping from
+  empty stack"), possibly because of the mismatch stubs.
+  **Proposed fix (E1b):** one convention for every LAPACK routine — `int`, because gretl's 327
+  declarations and OpenBLAS's `interface/lapack` already use it — and `void` for BLAS (OpenBLAS
+  `interface/*.c`; check gretl's BLAS declarations). Apply it with a small build-time script over
+  `lapack-netlib/SRC/*.c` (def `void`→`int`, `return;`→`return 0;`, extern decls of LAPACK names →
+  `int`, of BLAS names → `void`), driven by the symbol list `openblas-mismatches.txt` that
+  `scripts/numeric-smoke.sh` writes (CI artifact `numeric-smoke`). Done when linking all of
+  `libopenblas.a` (`--whole-archive`) shows no mismatches and the `-DWITH_LAPACK` smoke test passes.
+  Alternative if that grows: reference LAPACK compiled from Fortran with LLVM flang for wasm
+  (consistent `void` subroutines, but a new toolchain and gretl's header would need `void`).
 
 Rejected: netlib CLAPACK 3.2.1 (too old), f2c'd reference LAPACK of our own (more glue),
 Eigen/other C++ BLAS (not the LAPACK API gretl uses), `-sUSE_*` emscripten ports (no LAPACK port exists).
