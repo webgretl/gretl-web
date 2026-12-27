@@ -1,7 +1,9 @@
 // E8: tests the web console module (runtime/web_session.c) in Node, the way web/console/worker.js
 // drives it: write a script into gretl's working directory, call gw_run, read the printed output.
 // Usage: node web-session.cjs <path to gretl-web.js>
-const createGretl = require(require('path').resolve(process.argv[2]));
+const path = require('path');
+const modjs = path.resolve(process.argv[2]);
+const createGretl = require(modjs);
 
 let out = '';
 const say = (s) => { out += s + '\n'; };
@@ -11,7 +13,7 @@ function check(name, ok, detail) {
   if (!ok) failed++;
 }
 
-createGretl({ print: say, printErr: say }).then((M) => {
+createGretl({ print: say, printErr: say, locateFile: (f) => path.join(path.dirname(modjs), f) }).then((M) => {
   check('init', M.ccall('gw_init', 'number', [], []) === 0, out);
   const wd = M.ccall('gw_workdir', 'string', [], []);
   check('workdir is /home/user/gretl/', wd === '/home/user/gretl/', wd);
