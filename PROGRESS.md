@@ -641,3 +641,26 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: none.
 - Found, not fixed: none.
 - Notes: none.
+
+### 2026-12-27 — P1: Signature fixes: gretl.c — done
+- Done: `scripts/gui-cbwrap.py` (reusable for P2/P4): from gui-callcheck's `callbacks.json`, adds a static
+  `_cb` wrapper per mismatched handler in one gui/ file, with exactly the type GTK calls (all args gpointer;
+  passes the args the handler declares, 0/NULL for ones the signal lacks, returns FALSE where an event signal
+  wants a gboolean from a void handler) and points that G_CALLBACK at it. Wrappers go before the top-level
+  declaration of the first use; none of gretl.c's references are under #if. Result: plain (no #ifdef)
+  `patches/gretl/0008-gui-gretl-c-callback-signatures.patch` — 77 wrappers, 124 references (menu table: 120;
+  delete-event exit_check, destroy gtk_main_quit, button-press workdir_dialog1, enter-notify
+  show_link_cursor). Run **52183852380**: gretl.c 0 mismatches; total 1282 refs, 732 match, **96 mismatched
+  (42 handlers, P2)**, 454 unclear; gui/ compiles 56/56; main window test passes. Engine 52183852435 green.
+- State: P1 done. Menu items in the main window's menu bar should no longer trap on the activate call itself
+  (not yet verified by clicking: P13); the dialogs they open may still hit P2/P4 mismatches.
+- Next step: P2 — run `scripts/gui-cbwrap.py <callbacks.json of the latest gui run> <gretl checkout> <file>`
+  for each of the 24 remaining files (artifact gui-compile → t/callcheck/mismatches.txt lists them), one patch
+  per topic (e.g. one patch "gui: callback signatures in dialogs" covering the files), check references under
+  #if (P1 had none; the script doesn't handle them yet), push, check gui-callcheck = 0 mismatched.
+- Blockers / owner needed: none. The owner's served test site (gui-site/, port 8000) was refreshed with this build.
+- Found, not fixed: none.
+- Notes:
+  - Local gretl checkout for patch work: `GW=$TMPDIR/gw scripts/gretl-fetch.sh`, then commit the patched tree as
+    a base so `git diff` gives one patch; generate with `git diff -- gui/<file>` plus a header.
+  - callbacks.json line numbers refer to the tree with all earlier patches applied.

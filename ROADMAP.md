@@ -61,7 +61,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 
 | ID | Chunk | Done when | Needs | Status |
 |---|---|---|---|---|
-| P1 | Signature fixes: gretl.c | The 124 mismatched `G_CALLBACK` references in `gui/gretl.c` (menu tables, 74 handlers) fixed; `scripts/gui-callcheck.py` shows 0 mismatches there; main window test still passes | G4 | todo |
+| P1 | Signature fixes: gretl.c | The 124 mismatched `G_CALLBACK` references in `gui/gretl.c` (menu tables, 74 handlers) fixed; `scripts/gui-callcheck.py` shows 0 mismatches there; main window test still passes | G4 | done |
 | P2 | Signature fixes: other files | The 96 mismatches in the other 24 `gui/` files fixed; gui-callcheck shows 0 mismatched | P1 | todo |
 | P3 | Checker rules for unclear cases | gui-callcheck resolves the 454 unclear references (GretlToolItem, add_popup_item, gretl's callback structs, instance types) and lists the new mismatches | P2 | todo |
 | P4 | Signature fixes: from P3 | Mismatches found by P3 fixed (~120 expected); gui-callcheck: 0 mismatched, unclear only where documented | P3 | todo |
