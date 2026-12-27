@@ -555,3 +555,27 @@ concrete: file names, commands, error messages, commit hashes.
   - The Codespace token can't dispatch or re-run workflows (403): only pushes start runs.
   - 5 CI cycles this session for G1/G2 (cairographics outage, emnm, cache-hit summary bug, configure);
     stopped before the 6th because the curl change can't give a result in one cycle (cache trap above).
+
+### 2026-12-27 — G2: Configure and compile the GUI — done
+- Done: libcurl **8.24.0** (GPG signature checked, Daniel Stenberg's key 27EDEAF2…B71E12C2; static, no TLS, no
+  optional libraries) added as a GUI library (`GUI_TARBALLS`/`GUI_LIBS`, `b_curl` in
+  `scripts/build-gui-deps.sh`, check in `scripts/gui-deps-check.sh`). `GRETL_GUI_OPTS` now replaces
+  `--disable-gui --disable-www` together (engine build unchanged). `gui-compile` builds the numeric libraries
+  itself on a cache miss (avoids the cache trap from the previous entry). Run **52176268571**: configure finds
+  GTK3 + gtksourceview-4 (config.h: USE_GTK3, USE_CURL, HAVE_GTKSV_COMPLETION), libgretl builds and links
+  clean, **all 56 objects of `gui/` compile with 0 errors** under `-Werror=incompatible-function-pointer-types`.
+  No gretl patches needed. New gap: GUI network access (docs/gaps.md).
+- State: G2 done. Nothing linked yet.
+- Next step: G3 — link `gui/` objects + libgretl + plugins + GTK stack with the port's runtime (see the port's
+  `link.sh`/`build-test.sh` and our `scripts/gtk-smoke.sh` for the GTK link line), adapt the port's `web/`
+  page shell, show gretl's main window in headless Chrome with a screenshot. Put gtksourceview's
+  language-specs/styles and gretl's share tree in the virtual FS.
+- Blockers / owner needed: none.
+- Found, not fixed: engine.yml on `dev` is red (run 52174930435): it ran on the curl push while deps.yml was
+  still rebuilding the caches (VERSIONS changed). deps.yml has since finished; the next push touching engine's
+  paths will be green. Consider giving engine.yml the same build-on-miss fallback.
+- Notes:
+  - gretl's configure doesn't print its summary in our setup (it ends with the readline advice); check the
+    `checking for GTK3... yes` / `GTKSOURCEVIEW... yes` lines instead.
+  - The port's CFLAGS contain `-w`, so "0 warnings" means nothing; errors still show.
+  - G2 CI cycles after the restart: 2 (configure-summary check, then green).
