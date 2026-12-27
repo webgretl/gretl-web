@@ -18,10 +18,10 @@ export CC=$PORT/bin/gw-emcc CXX=$PORT/bin/gw-em++ AR=emar RANLIB=emranlib NM=emn
 # around its first <stdio.h> and then undefines it, which on musl (unlike glibc) hides
 # strptime, setenv, localtime_r, strnlen, M_SQRT2 in later headers.
 export CFLAGS="$CFLAGS -Werror=incompatible-function-pointer-types -D_BSD_SOURCE -D_XOPEN_SOURCE=700"
-# Options: docs/notes/gretl-configure.md
+# Options: docs/notes/gretl-configure.md. GRETL_GUI_OPTS replaces --disable-gui (scripts/gui-build.sh, G2).
 "$S/configure" --host=wasm32-unknown-emscripten --build=x86_64-pc-linux-gnu --prefix=/gretl \
   --disable-shared --enable-static \
-  --disable-gui --disable-www --disable-openmp --without-mpi --without-odbc --without-libR \
+  ${GRETL_GUI_OPTS:---disable-gui} --disable-www --disable-openmp --without-mpi --without-odbc --without-libR \
   --disable-build-addons --disable-build-doc --disable-build-editor --disable-xdg --disable-xdg-utils \
   --disable-gnuplot-checks \
   LAPACK_LIBS=-lopenblas ac_cv_header_fenv_h=no > "$B/configure.out" 2>&1 || { tail -40 "$B/configure.out"; echo "FAIL: configure"; exit 1; }

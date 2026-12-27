@@ -11,6 +11,8 @@ on:
       - .github/workflows/gui.yml
       - scripts/build-gui-deps.sh
       - scripts/gui-*.sh
+      - scripts/gretl-*.sh
+      - patches/gretl/**
       - vendor/VERSIONS
       - vendor/sources.*
 
@@ -71,4 +73,55 @@ jobs:
           path: |
             gw/build/gtksourceview.log
             gw/build/gtksourceview-4.8.4/meson-logs/meson-log.txt
+          retention-days: 30
+
+  gui-compile:
+    # G2: gretl configured with its GTK 3 GUI; libgretl built, gui/ compiled (not linked).
+    needs: gui-deps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read emsdk version
+        run: . vendor/VERSIONS && echo "EMSDK_VERSION=$EMSDK_VERSION" >> "$GITHUB_ENV"
+      - name: Restore numeric prefix
+        uses: actions/cache/restore@v6
+        with:
+          path: gw/prefix
+          key: numeric-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-numeric.sh', 'scripts/openblas-void.py', 'scripts/ci-setup.sh', '.github/workflows/deps.yml') }}
+          fail-on-cache-miss: true
+      - name: Keep numeric prefix
+        run: mv gw/prefix gw/prefix-numeric
+      - name: Restore GUI prefix
+        uses: actions/cache/restore@v6
+        with:
+          path: gw/prefix
+          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+          fail-on-cache-miss: true
+      - name: Merge prefixes
+        run: cp -a gw/prefix-numeric/. gw/prefix/ && rm -rf gw/prefix-numeric
+      - name: Cache emsdk
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
+      - name: Set up
+        timeout-minutes: 10
+        run: scripts/ci-setup.sh
+      - name: Configure, build libgretl, compile gui/
+        run: scripts/gui-build.sh 2>&1 | tee gw/gui-build.out; exit ${PIPESTATUS[0]}
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### gui/ compile"; echo '```'; tail -60 gw/gui-build.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gui-compile
+          path: |
+            gw/build/gretl/config.log
+            gw/build/gretl/config.h
+            gw/build/gretl/configure.out
+            gw/build/gretl/gui-build.log
+            gw/build/gretl/gui-errors.txt
           retention-days: 30
