@@ -7,8 +7,10 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 : "${GW:?}"; B=$GW/build/gretl
 GRETL_GUI_OPTS=--enable-gui "$ROOT/scripts/gretl-configure.sh"
-grep -E "Build with GTK version|gtksourceview|Build gretl GUI" "$B/configure.out" || true
-grep -q "Build with GTK version: *3.0" "$B/configure.out" || { echo "FAIL: configure did not pick GTK 3"; exit 1; }
+# (configure's summary isn't printed here: it ends with its readline advice, docs/notes/gretl-configure.md)
+grep -E "^checking for (GTK3|GTKSOURCEVIEW)\.\.\." "$B/configure.out"
+grep -q "^checking for GTK3... yes" "$B/configure.out" && grep -q "^checking for GTKSOURCEVIEW... yes" "$B/configure.out" \
+  && [ -f "$B/gui/Makefile" ] || { echo "FAIL: configure did not find GTK 3 + gtksourceview"; exit 1; }
 "$ROOT/scripts/gretl-build.sh"
 source "$GW/port/env.sh"
 cd "$B/gui"
