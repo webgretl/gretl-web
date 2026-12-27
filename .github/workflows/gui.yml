@@ -65,7 +65,7 @@ jobs:
         if: always()
         run: |
           { echo "### GUI libraries (cache hit: ${{ steps.cache-gui.outputs.cache-hit }}, deps2: ${{ steps.cache-deps2.outputs.cache-hit }})"
-            echo '```'; tail -40 gw/gui-deps.out 2>/dev/null; tail -12 gw/gui-deps-check.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo '```'; tail -40 gw/gui-deps.out 2>/dev/null || true; tail -12 gw/gui-deps-check.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -113,7 +113,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo "### gui/ compile"; echo '```'; tail -60 gw/gui-build.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### gui/ compile"; echo '```'; tail -60 gw/gui-build.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
