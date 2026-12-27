@@ -464,3 +464,20 @@ concrete: file names, commands, error messages, commit hashes.
     the runner was tested).
   - 5 CI cycles this session (1 superseded): .data path in Node test, missing `cli_read_rc()` at init,
     two test-regex fixes.
+
+### 2026-12-27 — E9: Console release — blocked
+- Done: downloaded artifact `web-console` of run 52054582865 (commit 8fb03bc; later commits are docs only)
+  and served it in the Codespace on port 8000 for the owner to try. Checked: `index.html` and
+  `gretl-web.wasm` served (200, `application/wasm`).
+- State: the repo has no GitHub Pages site (`gh api repos/webgretl/gretl-web/pages` → 404) and no Pages
+  workflow. Nothing deployed, `main` untouched. The owner hasn't given feedback or deploy approval yet.
+- Next step: ask the owner for (1) feedback on the console and (2) approval to deploy. If approved: add a
+  workflow that publishes the `web-console` build to Pages from `main`, merge `dev` into `main`, enable
+  Pages with source "GitHub Actions". Then verify https://webgretl.github.io/gretl-web/ loads.
+- Blockers / owner needed: yes, owner feedback and deploy approval.
+- Found, not fixed: none.
+- Notes:
+  - Serve locally: `gh run download <id> -n web-console -D site && cd site && python3 -m http.server 8000`;
+    in a Codespace, open the forwarded port 8000. In the Claude sandbox the server must run unsandboxed or
+    the port forward can't reach it.
+  - Still worth checking before release: the console in Firefox and Safari (only Chrome has been tested).
