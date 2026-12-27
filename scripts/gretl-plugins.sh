@@ -5,6 +5,7 @@
 #    symbol names in different plugins can't clash) and writes the table modtab.c:
 #    module "<plugin>.so" -> every global function of that plugin;
 #  - $PORT/runtime/gwdl.c replaces dlopen/dlsym/dlclose with lookups in that table.
+# libtool names the static plugin archives .libs/lib<plugin>.a.
 # Output in $GW/gretl-out: libgretl-1.0.a, libgretlplugins.a, modtab.o, gwdl.o (link the two .o files
 # as objects: gwdl.c holds a weak empty table that an archive member would never replace).
 # Test: tests/plugins-smoke.c via a generated list of gretl's plugin functions (lib/src/plugins.c).
@@ -19,14 +20,17 @@ grep -E 'error:' "$B/plugin-build.log" | sed -E 's|^.*/gretl/||' | sort -u > "$B
 printf 'print-%%:\n\t@echo $($*)\n' > "$B/print.mk"   # the plugin list as this configuration expands it
 want=$(make -s -C "$B/plugin" -f Makefile -f "$B/print.mk" print-PLUGINS)
 built=(); missing=()
-for la in $want; do n=${la%.la}; [ -f "$B/plugin/.libs/$n.a" ] && built+=("$n") || missing+=("$n"); done
+for la in $want; do n=${la%.la}; [ -f "$B/plugin/.libs/lib$n.a" ] && built+=("$n") || missing+=("$n"); done
 echo "plugins: ${#built[@]} built, ${#missing[@]} missing: ${missing[*]}"
-[ -s "$B/plugin-errors.txt" ] && { cut -d: -f1 "$B/plugin-errors.txt" | sort | uniq -c | sort -rn | head -20; head -30 "$B/plugin-errors.txt"; }
+if [ ${#missing[@]} -gt 0 ] || [ ${#built[@]} -eq 0 ]; then
+  cut -d: -f1 "$B/plugin-errors.txt" | sort | uniq -c | sort -rn | head -20; head -30 "$B/plugin-errors.txt"
+  echo "FAIL: plugins missing"; exit 1
+fi
 
 rm -rf "$W" && mkdir -p "$W/x" "$O"
 specs=()
 for n in "${built[@]}"; do
-  mkdir -p "$W/x/$n"; (cd "$W/x/$n" && emar x "$B/plugin/.libs/$n.a")
+  mkdir -p "$W/x/$n"; (cd "$W/x/$n" && emar x "$B/plugin/.libs/lib$n.a")
   specs+=("$n.so=$(ls "$W"/x/$n/*.o | paste -sd,)")
 done
 python3 -I "$PORT/tools/mkmodules.py" "$W/mods" "$W/modtab.c" '.*' "${specs[@]}" > "$W/objs.txt"
