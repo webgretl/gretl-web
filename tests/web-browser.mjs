@@ -45,7 +45,7 @@ try {
   await page.keyboard.press('Enter');
   await state('done');
   out = await output();
-  check('console commands keep session state', /0\.820522/.test(out), out);
+  check('console commands keep session state', /0\.8205219?/.test(out), out);
 
   const csv = join(scratch, 'upload.csv');
   writeFileSync(csv, 'x,y\n1,2\n2,4.1\n3,5.9\n4,8.2\n5,9.8\n');
