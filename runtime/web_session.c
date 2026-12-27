@@ -36,6 +36,7 @@ EMSCRIPTEN_KEEPALIVE int gw_init (void)
     libgretl_init();
     logo(0);
     session_time(NULL);
+    cli_read_rc();   /* sets gretl's paths (share dir, working dir), as gretlcli's main() does */
 
     w_dset = datainfo_new();
     w_prn = gretl_print_new(GRETL_PRINT_STDOUT, &err);
