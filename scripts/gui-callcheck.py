@@ -33,20 +33,24 @@ def make_print(var):
 BASE = ['-resource-dir', '/usr/lib/llvm-18/lib/clang/18', '-target', 'wasm32-unknown-emscripten',
         f'--sysroot={GW}/emsdk/upstream/emscripten/cache/sysroot', '-Xclang', '-iwithsysroot/include/compat',
         '-D__EMSCRIPTEN__', '-ferror-limit=0', '-Wno-everything']
-flags = [a for a in make_print('CFLAGS')
+flags = [] if FUNCS == '-' else [a for a in make_print('CFLAGS')
          if not (a in ('-c', '-w', '-pthread', '-fPIC') or a.startswith(('-W', '-O', '-s', '-g', '-M')))]
-srcs = [o[:-2] + '.c' for o in make_print('OBJS')]
+srcs = [o[:-2] + '.c' for o in make_print('OBJS')] if FUNCS != '-' else []
 def run(f):
     p = SRC + f
     r = subprocess.run([FUNCS, B, p, *BASE, *flags], capture_output=True, text=True, errors='replace')
     return f, r.returncode, r.stdout
+import gzip
 facts, unreadable = [], []
-with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
-    for f, rc, out in ex.map(run, srcs):
-        if rc: unreadable.append(f)
-        facts += [json.loads(l) for l in out.splitlines() if l]
-with open(OUT + '/facts.jsonl', 'w') as o:
-    for r in facts: o.write(json.dumps(r) + '\n')
+if FUNCS == '-':   # re-check from a saved facts file (artifact gui-compile -> t/callcheck/facts.jsonl.gz)
+    facts = [json.loads(l) for l in gzip.open(OUT + '/facts.jsonl.gz', 'rt')]
+else:
+    with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
+        for f, rc, out in ex.map(run, srcs):
+            if rc: unreadable.append(f)
+            facts += [json.loads(l) for l in out.splitlines() if l]
+    with gzip.open(OUT + '/facts.jsonl.gz', 'wt') as o:
+        for r in facts: o.write(json.dumps(r) + '\n')
 
 # --- 2. types of signals from class structs
 norm = lambda t: re.sub(r'\b(const|struct|volatile)\b|\*', '', t).strip().lstrip('_')
@@ -72,6 +76,35 @@ def signal_type(name, inst):
     if len(sigs) == 1: return with_data(sigs.pop()), f'{"/".join(sorted(cand))[:60]}.{fld}'
     return None, (f'signal "{name}" on {inst or "?"}: ' + ('no class field' if not cand else f'{len(sigs)} candidate types'))
 
+# class of an instance expression: from a cast macro around it (GTK_MENU_ITEM(x)) or from the call that
+# created the variable (x = gtk_menu_item_new_with_label(...) -> GtkMenuItem), as the port's typescan does
+snake = lambda c: re.sub(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', '_', c).lower()
+CLASS = {}
+for c in set(parent) | set(parent.values()) | {re.sub(r'(Class|Iface|Interface)$', '', k) for k in fields}:
+    if c and c[0].isupper(): CLASS[snake(c)] = c
+TEXT = {}
+def origin(fname, line, t):
+    t = t.strip()
+    while True:
+        m = re.match(r'^([A-Z][A-Z0-9_]+) ?\((.*)\)$', t, re.S)
+        if not m: break
+        c = CLASS.get(m[1].lower()); t = m[2].strip()
+        if c and c not in GENERIC: return c
+    if fname not in TEXT: TEXT[fname] = open(SRC + fname, encoding='latin-1').read().split('\n')
+    before = '\n'.join(TEXT[fname][max(0, line - 150):line - 1])
+    found = list(re.finditer(r'(?<![\w>.])' + re.escape(t) + r'\s*=\s*([^;=][^;]*);', before))
+    if found:
+        for w in re.findall(r'\b([a-z][a-z_0-9]+) *\(', found[-1][1]):
+            while '_' in w:
+                if w in CLASS and CLASS[w] not in GENERIC: return CLASS[w]
+                w = w.rsplit('_', 1)[0]
+    return ''
+
+# functions of gretl's that connect the callback they are given: (function, argument) -> (signal, class)
+VIA = {('add_popup_item', 2): ('activate', 'GtkMenuItem')}
+# gretl structs holding callbacks, by the type of their initialiser -> call type
+INIT = {'GretlToolItem': ('ii:v', 'GretlToolItem.func -> GtkToolButton clicked / GtkMenuItem activate')}
+
 # --- 3. compare
 CONNECT = {'g_signal_connect_data': 1, 'g_signal_connect_object': 1}
 seen, rows = set(), []
@@ -87,13 +120,24 @@ for r in facts:
         callee, k, texts, bare, strs = r[15], r[16], r[17], r[18], r[19]
         if callee in CONNECT or callee.startswith('g_signal_connect'):
             name = strs[1] if len(strs) > 1 else ''
-            if name: exp, how = signal_type(name, norm(bare[0]) if bare else '')
+            if name:
+                inst = norm(bare[0]) if bare else ''
+                exp, how = signal_type(name, inst)
+                if not exp and texts:
+                    inst2 = origin(r[1][0][len(SRC):], r[1][2], texts[0])
+                    if inst2 and inst2 != inst:
+                        e2, h2 = signal_type(name, inst2)
+                        if e2: exp, how = e2, h2 + f' (instance {inst2} from {texts[0][:40]})'
             else: how = f'signal name not a literal ({texts[1] if len(texts) > 1 else "?"})'
+        elif (callee, k) in VIA:
+            sname, cls = VIA[(callee, k)]; exp, how = signal_type(sname, cls); how = f'{callee}() -> ' + how
         elif callee.startswith('gtk_action_group_add_radio_actions'):
             exp, how = 'iii:v', 'GtkRadioAction changed'
         else: how = f'passed to {callee}() argument {k}'
     elif kind == 'init' and re.search(r'\bGtk(Toggle)?ActionEntry\b', r[15]):
         exp, how = 'ii:v', f'{norm(r[15])} -> GtkAction activate'
+    elif kind == 'init' and re.sub(r'\[.*\]', '', norm(r[15])).strip() in INIT:
+        exp, how = INIT[re.sub(r'\[.*\]', '', norm(r[15])).strip()]
     else: how = f'{kind} {r[15] if len(r) > 15 and isinstance(r[15], str) else ""}'.strip()
     rows.append({'where': where, 'handler': r[2], 'own': own, 'expected': exp, 'how': how,
                  'params': r[6], 'ret': r[5]})

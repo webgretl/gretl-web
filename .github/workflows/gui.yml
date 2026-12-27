@@ -157,6 +157,7 @@ jobs:
             gw/t/gui-window*.png
             gw/t/callcheck/*.txt
             gw/t/callcheck/callbacks.json
+            gw/t/callcheck/facts.jsonl.gz
           retention-days: 30
       - uses: actions/upload-artifact@v7
         if: success()
