@@ -44,7 +44,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | E5 | gretlcli in Node | `gretlcli -b` runs an OLS script on a bundled sample dataset under Node with correct output | E4 | done |
 | E6 | Test harness | A script runs gretl's own `tests/` (and `unittests/`) with native and WebAssembly gretl and diffs the output with numeric tolerance; runs in CI and writes a summary | E5 | done |
 | E7 | Engine fixes, batch 1 | Failing tests reduced; causes recorded. Repeat as E7b, E7c… until the harness is clean apart from documented gaps | E6 | done |
-| E8 | Web console | `web_session.c` (persistent session, adapted from `gretlcli.c`) plus a minimal page: script editor, output, file upload and download. Runs in a Web Worker, needs no JSPI | E7 | todo |
+| E8 | Web console | `web_session.c` (persistent session, adapted from `gretlcli.c`) plus a minimal page: script editor, output, file upload and download. Runs in a Web Worker, needs no JSPI | E7 | done |
 | E9 ⚑ [owner] | Console release | Owner tries the console. With approval, it's deployed to GitHub Pages as the fallback product | E8 | todo |
 
 ## G — GUI go/no-go

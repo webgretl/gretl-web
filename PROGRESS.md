@@ -441,3 +441,25 @@ concrete: file names, commands, error messages, commit hashes.
   - Diagnosed from the E6 artifact plus a local gretl checkout (`GW=$TMPDIR/gw scripts/gretl-fetch.sh`), no
     local wasm build needed; `--from-runs` verified the harness changes before CI.
   - 1 CI cycle this session.
+
+### 2026-12-27 — E8: Web console — done
+- Done: browser console. `runtime/web_session.c` (gretlcli.c included with main renamed; persistent
+  `gw_init`/`gw_run`/`gw_workdir`), `runtime/web-env.js`, `scripts/gretl-web.sh` (share tree + plugin data
+  preloaded at /gretl, link, Node test), `web/console/{index.html,app.js,worker.js}` (Web Worker, editor,
+  command line with history, output, upload/download/delete), tests `tests/web-session.cjs` (Node, 12 checks)
+  and `tests/web-browser.mjs` (headless Chrome, 7 checks). Run **52054582865**: all checks pass; page loads
+  gretl in 0.5 s on the runner; harness unchanged (PASS 140, DIFF 0, WASM-FAIL 0). Details:
+  `docs/notes/web-console.md`; new gaps (plots, help text, Stop resets the session, no persistence,
+  network) in `docs/gaps.md`.
+- State: CI artifact `web-console` is a complete static site (wasm 6.2 MB + data 5.0 MB). Nothing deployed.
+- Next step: E9 ⚑ [owner] — the owner tries the console: download artifact `web-console` of the latest
+  engine.yml run (`gh run download <id> -n web-console -D site`), serve it (`cd site && python3 -m http.server`),
+  open http://localhost:8000/ (in a Codespace: the forwarded port). Deploying to GitHub Pages needs the
+  owner's approval.
+- Blockers / owner needed: E9 is an owner chunk.
+- Found, not fixed: none.
+- Notes:
+  - No JSPI and no cross-origin isolation needed; works in any browser with wasm exceptions
+    (Chrome 95+, Firefox 100+, Safari 15.2+).
+  - 5 CI cycles this session (1 superseded): .data path in Node test, missing `cli_read_rc()` at init,
+    two test-regex fixes.
