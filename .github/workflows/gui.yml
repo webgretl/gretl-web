@@ -1,7 +1,8 @@
 name: gui
 
 # G chunks: gretl's GTK 3 GUI. Starts from the deps2 prefix that deps.yml caches (same key as there);
-# on a cache miss (deps.yml still running for the same push) it builds parts 1 and 2 itself.
+# on a cache miss (deps.yml still running for the same push) it builds parts 1 and 2 itself (that
+# fallback downloads every tarball again; run 52169736382 failed on a cairographics.org outage).
 on:
   workflow_dispatch:
   push:
