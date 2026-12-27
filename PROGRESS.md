@@ -579,3 +579,30 @@ concrete: file names, commands, error messages, commit hashes.
     `checking for GTK3... yes` / `GTKSOURCEVIEW... yes` lines instead.
   - The port's CFLAGS contain `-w`, so "0 warnings" means nothing; errors still show.
   - G2 CI cycles after the restart: 2 (configure-summary check, then green).
+
+### 2026-12-27 — G3: Link and first window — done
+- Done: `scripts/gui-link.sh` links the 56 `gui/` objects + libgretl + plugins (modtab/gwdl) + the GTK stack,
+  gtksourceview-4, libcurl with the port's `gw_link` (JSPI, worker; its checksigs.py first: **8447 objects,
+  34700 functions, 0 with more than one type**), plus a `*_get_type` symtab (mksymtab.py) as the port's
+  build-test.sh. It stages a root image (port's mkimage.py): gretl's share tree + plugin data under /gretl,
+  `ui/gretlmain.xml`/`gretlmodel.xml`, `gretl-icons.gresource` (mkpnglist built with gcc +
+  glib-compile-resources), .lang files and styles, gtksourceview-4 data, fonts, GSettings schemas. Page shell
+  `web/gui/index.html` (adapted from the port's test.html, runs `/usr/bin/gretl`). Test `tests/gui-window.mjs`
+  (port's driver.mjs). gui.yml job `gui-compile` now: build → plugins (`GRETL_PLUGINS_SMOKE=0`) → link/stage →
+  Chrome. New gretl patches: **0006** (no root check: getuid() is 0), **0007** (no GNOME settings lookup in
+  dark_theme_active(): GLib aborted on the missing schema). Run **52179872741**: gretl's main window (702x549)
+  with menus, toolbar icons, empty variable list, working dir /home/user/gretl. Screenshot: artifact
+  `gui-compile` → `t/gui-window.png`; the site: artifact `gui-site` (app.wasm 24.5 MB, root.img 9.5 MB).
+- State: G3 done. Not deployed anywhere. Engine on `dev` green (run 52177776089).
+- Next step: G4 ⚑ [owner] — go/no-go report (open a sample dataset, OLS through the GUI if possible; checksigs
+  is already 0 mismatches over the whole link; write docs/go-no-go.md). Owner decides.
+- Blockers / owner needed: G4 is an owner chunk.
+- Found, not fixed:
+  - Page load logs one 404 (probably favicon.ico); harmless.
+  - gretl prints "Couldn't read /home/user/.gretl2rc" at start (first run, no rc file) — expected.
+- Notes:
+  - Fix cycles for G3: root-check dialog (0006), GSettings abort (0007), one CI "Set up" hang (gui-deps now
+    skips set-up on a cache hit). 4 CI runs.
+  - The GUI build uses its own libgretl (configured with GUI + curl) — not the engine's. Plugins built with the
+    GUI call GTK, so the console-only plugin smoke test is skipped there.
+  - The port's display doesn't pass window titles to `k.display.wins` (title ''): tests match on size.
