@@ -6,6 +6,7 @@
 set -e
 : "${GW:?}"; source "$GW/port/env.sh"
 B=$GW/build/gretl
+make -C "$B" buildstamp > "$B/buildstamp.log" 2>&1 || { cat "$B/buildstamp.log"; exit 1; }   # build.h (host tool)
 cd "$B/lib"
 s=$(date +%s)
 make -k -j"$(nproc)" > "$B/lib-build.log" 2>&1 || true
