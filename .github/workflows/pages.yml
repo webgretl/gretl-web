@@ -1,0 +1,55 @@
+name: pages
+
+# E9: publishes the web console (artifact `web-console`, built and tested by engine.yml) to GitHub
+# Pages. Runs when engine.yml succeeds on main, or by hand (then it takes the newest successful
+# engine run on main). Pages source must be "GitHub Actions".
+on:
+  workflow_run:
+    workflows: [engine]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pick engine run
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          id="$EVENT_RUN"
+          [ -n "$id" ] || id=$(gh run list -R "$GITHUB_REPOSITORY" -w engine.yml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$id" ] || { echo "no successful engine run on main"; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"; echo "engine run $id" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-console
+          path: site
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+      - name: Check site
+        run: ls -l site && test -f site/index.html && test -f site/gretl-web.wasm
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
