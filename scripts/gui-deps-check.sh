@@ -21,3 +21,6 @@ for s in gtk_source_view_new_with_buffer gtk_source_buffer_new_with_language gtk
 done
 echo "$(grep -c ' T gtk_source_' $BLD/gsv-nm.txt) gtk_source_* functions defined"
 echo "gtksourceview-4 check: OK"
+echo "libcurl $(pkg-config --modversion libcurl): $(pkg-config --libs libcurl)"
+emnm $PREFIX/lib/libcurl.a 2>/dev/null | grep -q " T curl_easy_perform$" || { echo "missing: curl_easy_perform"; exit 1; }
+echo "libcurl check: OK"

@@ -49,3 +49,10 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   that ends inside `function … end function` keeps compiling the function in the next run, because libgretl
   has no public call to abandon it. Native gretlcli exits at that point.
 - **Network:** `open` from the gretl server, `pkg install`, dbnomics need the www code (built `--disable-www`).
+
+## GUI network access (G2)
+- **Differs:** gretl's GUI is built with libcurl (curl 8.24.0, no TLS), because its configure refuses
+  `--disable-www` with the GUI. In the browser there are no sockets, so the GUI's web functions (database and
+  function-package downloads, update check, online help) are expected to fail.
+- **Where:** `scripts/build-gui-deps.sh` (b_curl), `GRETL_GUI_OPTS` in `scripts/gretl-configure.sh`.
+- **Closing it:** a fetch()-based transport (CORS permitting), or disabling those menu items under Emscripten.
