@@ -23,7 +23,7 @@ echo "libgretl-1.0.a: $(stat -c %s "$lib") bytes, $(emar t "$lib" | wc -l) objec
 T=$GW/t; mkdir -p "$T"; echo 'int main(void){return 0;}' > "$T/empty.c"
 emcc $CFLAGS "$T/empty.c" -o "$T/gretl-whole.js" $LDFLAGS -sALLOW_MEMORY_GROWTH=1 -sERROR_ON_UNDEFINED_SYMBOLS=0 \
   -Wl,--whole-archive "$lib" -Wl,--no-whole-archive -lopenblas -lfftw3 -lmpfr -lgmp \
-  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0) -lz -lm > "$B/whole-link.log" 2>&1 || echo "(whole link exit $?)"
+  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm > "$B/whole-link.log" 2>&1 || { grep -v "undefined symbol" "$B/whole-link.log" | head -5; echo "FAIL: whole link"; exit 1; }
 grep -oE 'undefined symbol: [A-Za-z0-9_]+' "$B/whole-link.log" | awk '{print $3}' | sort -u > "$B/undefined.txt" || true
 echo "undefined symbols: $(wc -l < "$B/undefined.txt") — $(head -40 "$B/undefined.txt" | tr '\n' ' ')"
 if grep -q 'signature mismatch' "$B/whole-link.log"; then
