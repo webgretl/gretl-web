@@ -24,7 +24,7 @@ echo "gretlcli.wasm: $(stat -c %s "$O/gretlcli.wasm") bytes"
 
 # run: wasm gretlcli in Node vs native gretlcli
 sed "s|DATADIR|$GW/gretl/share|" "$ROOT/tests/e5-ols.inp" > "$T/ols-wasm.inp"
-sed "s|DATADIR|/usr/share/gretl|" "$ROOT/tests/e5-ols.inp" > "$T/ols-native.inp"
+sed "s|DATADIR|$GW/gretl/share|" "$ROOT/tests/e5-ols.inp" > "$T/ols-native.inp"   # same input file: Ubuntu ships the textbook data separately
 export GRETL_HOME=$GW/gretl/share/ HOME=$T/home; mkdir -p "$HOME"
 ( cd "$T" && timeout 120 "$NODE25" "$O/gretlcli.js" -b ols-wasm.inp ) > "$T/ols-wasm.out" 2>&1 || { tail -30 "$T/ols-wasm.out"; echo "FAIL: wasm gretlcli"; exit 1; }
 unset GRETL_HOME

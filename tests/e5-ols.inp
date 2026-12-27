@@ -1,4 +1,4 @@
 # E5: OLS on a sample dataset shipped with gretl (Ramanathan, data4-1: house prices).
-# DATADIR is replaced by the gretl data directory (wasm: gretl sources; native: /usr/share/gretl).
+# DATADIR is replaced by gretl's share/ directory in the pinned sources (both wasm and native runs read it).
 open "DATADIR/data/ramanathan/data4-1.gdt"
 ols price const sqft
