@@ -11,6 +11,9 @@ on:
       - .github/workflows/engine.yml
       - scripts/gretl-*.sh
       - tests/plugins-smoke.c
+      - tests/e5-ols.inp
+      - tests/compare-model.py
+      - runtime/**
       - patches/gretl/**
       - vendor/VERSIONS
 
@@ -61,12 +64,18 @@ jobs:
         run: scripts/gretl-build.sh 2>&1 | tee gw/gretl-build.out; exit ${PIPESTATUS[0]}
       - name: Plugins
         run: scripts/gretl-plugins.sh 2>&1 | tee gw/gretl-plugins.out; exit ${PIPESTATUS[0]}
+      - name: Native gretl (reference)
+        timeout-minutes: 10
+        run: sudo apt-get install -qq -y --no-install-recommends gretl > gw/apt-gretl.log 2>&1 || { tail -20 gw/apt-gretl.log; exit 1; }; gretlcli --version | head -2
+      - name: gretlcli in Node
+        run: scripts/gretl-cli.sh 2>&1 | tee gw/gretl-cli.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
           { echo "### gretl configure"; echo '```'; tail -10 gw/gretl-configure.out 2>/dev/null; echo '```'
             echo "### libgretl"; echo '```'; tail -60 gw/gretl-build.out 2>/dev/null; echo '```'
-            echo "### plugins"; echo '```'; tail -60 gw/gretl-plugins.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### plugins"; echo '```'; tail -60 gw/gretl-plugins.out 2>/dev/null; echo '```'
+            echo "### gretlcli"; echo '```'; tail -60 gw/gretl-cli.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -82,4 +91,6 @@ jobs:
             gw/build/gretl/plugin-build.log
             gw/build/gretl/plugin-errors.txt
             gw/build/plugtab/modtab.c
+            gw/t/ols-*.out
+            gw/t/cli-*.log
           retention-days: 30
