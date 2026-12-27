@@ -505,3 +505,53 @@ concrete: file names, commands, error messages, commit hashes.
   - The Pages source had to be set to "GitHub Actions" by the owner (Settings → Pages). The Codespace token
     can't enable Pages, re-run runs or dispatch workflows (all 403): only pushes start runs.
   - Deploy path: push to `main` → engine.yml → on success pages.yml (workflow_run) → Pages.
+
+### 2026-12-27 — G1: gtksourceview — done
+- Done: gtksourceview **4.8.4** (gretl's configure prefers gtksourceview-4 with GTK 3) builds as a static
+  library against the port's GTK 3.24.52. Pinned in `vendor/VERSIONS` (`GUI_TARBALLS`, `GUI_LIBS`), URL and
+  SHA-256 (checked against GNOME's .sha256sum) in `vendor/sources.*`. Recipe `scripts/build-gui-deps.sh` (run
+  through `scripts/deps.sh`, like build-numeric.sh); check `scripts/gui-deps-check.sh`. New workflow
+  `.github/workflows/gui.yml`, job `gui-deps`: restores the deps2 cache (builds parts 1+2 itself on a miss),
+  builds the GUI libraries, caches the result as `gui-deps-<hash>`. Run **52171553034**: built in 14 s,
+  172 language specs, a test file using GtkSourceView compiles, 490 `gtk_source_*` functions defined.
+- State: G1 done. G2 started (see next entry).
+- Next step: see the G2 entry.
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes:
+  - gtksourceview 4.8.4's meson.build hardcodes `shared_library()` and always builds tests/ and testsuite/
+    executables; the recipe seds it to `library()` (the port's cross file sets default_library=static) and
+    drops the two test subdirs. Data files (language-specs, styles) install to `prefix/share/gtksourceview-4`;
+    G3 must put them in the virtual FS.
+  - Use `emnm`, not `llvm-nm` (not on PATH in CI).
+  - Owner asked for G1–G3 in one session (overriding "one chunk per session"); the other stop rules applied.
+
+### 2026-12-27 — G2: Configure and compile the GUI — stopped
+- Done: `scripts/gretl-configure.sh` takes `GRETL_GUI_OPTS` (default `--disable-gui`, so the engine build is
+  unchanged; engine run 52171857004 green). `scripts/gui-build.sh` configures with `--enable-gui`, builds
+  libgretl (gretl-build.sh), then compiles every object of `gui/` with `make -k` (no link) and lists errors
+  by file. gui.yml job `gui-compile` (needs `gui-deps`) restores the numeric + gui-deps caches and runs it.
+- State: run **52172563510**: configure stops — "The --disable-www option is available only if you also give
+  the option --disable-gui". gretl's GUI requires libcurl (configure.ac l.662–671, 1174; gui/ uses gretl's
+  www functions in database.c, datafiles.c, fncall.c, fnsave.c, gui_addons.c, helpfiles.c, library.c,
+  menustate.c, settings.c, toolbar.c, update.c). Nothing of gui/ compiled yet.
+- Next step: build libcurl as a GUI library — recommended: curl **8.24.0** (latest release, tarball from
+  github.com/curl/curl/releases, no new domain), HTTP only, no TLS, static, via the port's `cm` helper in
+  `scripts/build-gui-deps.sh` (e.g. `-DHTTP_ONLY=ON -DCURL_ENABLE_SSL=OFF -DCURL_USE_LIBPSL=OFF
+  -DUSE_LIBIDN2=OFF -DCURL_USE_LIBSSH2=OFF -DUSE_NGHTTP2=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF
+  -DENABLE_THREADED_RESOLVER=OFF -DBUILD_CURL_EXE=OFF -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF`), add it
+  to GUI_TARBALLS/GUI_LIBS, then drop `--disable-www` when `GRETL_GUI_OPTS` is set. Network calls won't work
+  in the browser (no sockets) — record that in docs/gaps.md; a fetch()-based route is later work.
+  Alternative (gretl's configure accepts `CURL_CFLAGS`/`CURL_LIBS` directly): a small curl shim, as the port
+  does for libffi — more glue, so not preferred.
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes:
+  - **Cache trap:** `vendor/VERSIONS` and `vendor/sources.*` are in every cache key (deps1, deps2, numeric,
+    gui-deps). Adding curl there makes deps.yml rebuild everything; `gui-deps` falls back to building parts
+    1+2 itself (but that re-downloads all tarballs — run 52169736382 failed on a cairographics.org outage),
+    while `gui-compile` restores numeric with `fail-on-cache-miss` and will fail until deps.yml has finished.
+    Then push again (any gui.yml path) — or first give `gui-compile` the same build-on-miss fallback for numeric.
+  - The Codespace token can't dispatch or re-run workflows (403): only pushes start runs.
+  - 5 CI cycles this session for G1/G2 (cairographics outage, emnm, cache-hit summary bug, configure);
+    stopped before the 6th because the curl change can't give a result in one cycle (cache trap above).
