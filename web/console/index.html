@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gretl web console</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6b6b70; --line:#d4d4d8; --accent:#2f5d8a; --err:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; color:var(--fg); background:var(--bg);
+         display:grid; grid-template-rows:auto 1fr; height:100vh; }
+  header { display:flex; gap:.6rem; align-items:center; padding:.5rem .8rem; border-bottom:1px solid var(--line); }
+  header h1 { font-size:1rem; margin:0 .6rem 0 0; }
+  #status { color:var(--muted); margin-left:auto; }
+  main { display:grid; grid-template-columns: minmax(300px, 2fr) 3fr 220px; min-height:0; }
+  section { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  section h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);
+               margin:0; padding:.4rem .6rem; border-bottom:1px solid var(--line); }
+  textarea, pre, input[type=text] { font:13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  #editor { flex:1; resize:none; border:0; padding:.6rem; outline:none; background:#fff; tab-size:4; }
+  #output { flex:1; margin:0; padding:.6rem; overflow:auto; white-space:pre-wrap; background:#fff; }
+  #output .stderr { color:var(--err); }
+  #output .cmd { color:var(--accent); }
+  #cmdline { border:0; border-top:1px solid var(--line); padding:.5rem .6rem; outline:none; }
+  button { font:inherit; padding:.25rem .7rem; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  #files { list-style:none; margin:0; padding:.3rem .6rem; overflow:auto; flex:1; }
+  #files li { display:flex; gap:.3rem; align-items:center; padding:.15rem 0; }
+  #files a { flex:1; overflow:hidden; text-overflow:ellipsis; color:var(--accent); cursor:pointer; }
+  #files .size { color:var(--muted); font-size:.8em; }
+  #files button { padding:0 .35rem; }
+  .note { color:var(--muted); font-size:.8em; padding:.4rem .6rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>gretl web console</h1>
+  <button id="run" class="primary" disabled title="Ctrl+Enter">Run script</button>
+  <button id="stop" disabled title="Stops gretl; the session (data, models, variables) is lost">Stop</button>
+  <button id="clear">Clear output</button>
+  <span id="status">loading gretl…</span>
+</header>
+<main>
+  <section>
+    <h2>Script</h2>
+    <textarea id="editor" spellcheck="false">open data4-1
+ols price 0 sqft
+</textarea>
+  </section>
+  <section>
+    <h2>Output</h2>
+    <pre id="output"></pre>
+    <input id="cmdline" type="text" placeholder="gretl command (Enter runs it, ↑/↓ history)" disabled spellcheck="false">
+  </section>
+  <section>
+    <h2>Files</h2>
+    <ul id="files"></ul>
+    <div class="note"><label><button id="uploadbtn">Upload…</button>
+      <input id="upload" type="file" multiple hidden></label>
+      <p>Files are kept in gretl's working directory for this tab only. Data stays on your computer.</p></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ on:
       - tests/e5-ols.inp
       - tests/compare-model.py
       - tests/harness.py
+      - tests/web-*
+      - web/console/**
       - runtime/**
       - patches/gretl/**
       - vendor/VERSIONS
@@ -71,13 +73,24 @@ jobs:
         run: sudo apt-get install -qq -y --no-install-recommends gretl > gw/apt-gretl.log 2>&1 || { tail -20 gw/apt-gretl.log; exit 1; }; gretlcli --version | head -2
       - name: gretlcli in Node
         run: scripts/gretl-cli.sh 2>&1 | tee gw/gretl-cli.out; exit ${PIPESTATUS[0]}
+      - name: Web console (build, session test in Node)
+        run: scripts/gretl-web.sh 2>&1 | tee gw/gretl-web.out; exit ${PIPESTATUS[0]}
+      - name: Web console in Chrome
+        timeout-minutes: 10
+        run: |
+          (cd gw/gretl-out/web && exec python3 -m http.server 8080 --bind 127.0.0.1 > ../../t/http.log 2>&1 &)
+          sleep 2
+          cp tests/web-browser.mjs gw/node25/   # resolves puppeteer-core from gw/node25/node_modules (ci-setup.sh)
+          gw/node25/node_modules/node/bin/node gw/node25/web-browser.mjs http://127.0.0.1:8080/index.html \
+            /usr/bin/google-chrome gw/t/web-console.png gw/t 2>&1 | tee gw/web-browser.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
           { echo "### gretl configure"; echo '```'; tail -10 gw/gretl-configure.out 2>/dev/null; echo '```'
             echo "### libgretl"; echo '```'; tail -60 gw/gretl-build.out 2>/dev/null; echo '```'
             echo "### plugins"; echo '```'; tail -60 gw/gretl-plugins.out 2>/dev/null; echo '```'
-            echo "### gretlcli"; echo '```'; tail -60 gw/gretl-cli.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### gretlcli"; echo '```'; tail -60 gw/gretl-cli.out 2>/dev/null; echo '```'
+            echo "### web console"; echo '```'; tail -25 gw/gretl-web.out 2>/dev/null; tail -12 gw/web-browser.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -95,6 +108,10 @@ jobs:
             gw/build/plugtab/modtab.c
             gw/t/ols-*.out
             gw/t/cli-*.log
+            gw/t/web-*.log
+            gw/t/web-session.out
+            gw/t/web-console.png
+            gw/t/http.log
           retention-days: 30
       - uses: actions/upload-artifact@v7
         with:
@@ -104,6 +121,11 @@ jobs:
             gw/gretl-out/gretlcli.wasm
             gw/gretl-out/nistcheck.js
             gw/gretl-out/nistcheck.wasm
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-console
+          path: gw/gretl-out/web
           retention-days: 30
 
   harness:
