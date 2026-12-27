@@ -53,6 +53,9 @@ jobs:
           path: ~/emsdk
           key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
       - name: Set up
+        # skipped on a cache hit: the check below already passed when the cache was made, and
+        # Set up occasionally hangs (runs 52036212515, 52178551001)
+        if: steps.cache-gui.outputs.cache-hit != 'true'
         timeout-minutes: 10
         run: scripts/ci-setup.sh
       - name: Build parts 1 and 2 (deps2 cache miss)
@@ -62,6 +65,7 @@ jobs:
         if: steps.cache-gui.outputs.cache-hit != 'true'
         run: scripts/deps.sh GUI_TARBALLS GUI_LIBS scripts/build-gui-deps.sh 2>&1 | tee gw/gui-deps.out; exit ${PIPESTATUS[0]}
       - name: Check gtksourceview
+        if: steps.cache-gui.outputs.cache-hit != 'true'
         run: scripts/gui-deps-check.sh 2>&1 | tee gw/gui-deps-check.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
