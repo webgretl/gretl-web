@@ -41,7 +41,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | E2 | Configure libgretl | gretl's `configure` succeeds for emscripten with `--disable-gui --disable-www --disable-openmp --without-mpi --without-odbc --without-libR`; options and any patches recorded | E1b | done |
 | E3 | Compile libgretl | `libgretl` builds as a static library; any patches are in `patches/gretl/`. **Recalibrate the roadmap's session estimates here** | E2 | done |
 | E4 | Plugins, static | All of gretl's plugins build and are reachable through a static `dlopen`/`dlsym` table (modelled on the port's `gwdl.c`) | E3 | done |
-| E5 | gretlcli in Node | `gretlcli -b` runs an OLS script on a bundled sample dataset under Node with correct output | E4 | todo |
+| E5 | gretlcli in Node | `gretlcli -b` runs an OLS script on a bundled sample dataset under Node with correct output | E4 | done |
 | E6 | Test harness | A script runs gretl's own `tests/` (and `unittests/`) with native and WebAssembly gretl and diffs the output with numeric tolerance; runs in CI and writes a summary | E5 | todo |
 | E7 | Engine fixes, batch 1 | Failing tests reduced; causes recorded. Repeat as E7b, E7c… until the harness is clean apart from documented gaps | E6 | todo |
 | E8 | Web console | `web_session.c` (persistent session, adapted from `gretlcli.c`) plus a minimal page: script editor, output, file upload and download. Runs in a Web Worker, needs no JSPI | E7 | todo |

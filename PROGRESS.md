@@ -365,3 +365,30 @@ concrete: file names, commands, error messages, commit hashes.
   - The plugin list comes from the configured Makefile via a print rule (`make -f Makefile -f print.mk
     print-PLUGINS`); `make -p` shows unexpanded `$(...)`.
   - 6 CI cycles this session (one lost to the hang) — the session limit.
+
+### 2026-12-27 — E5: gretlcli in Node — done
+- Done: `scripts/gretl-cli.sh` (engine.yml steps "Native gretl (reference)" + "gretlcli in Node") compiles
+  `cli/gretlcli.o` with gretl's Makefile, links `$GW/gretl-out/gretlcli.{js,wasm}` (6.2 MB wasm) and runs
+  `tests/e5-ols.inp` (`open .../ramanathan/data4-1.gdt`, `ols price const sqft`) with `gretlcli -b` in Node,
+  then compares with native gretlcli (Ubuntu 24.04 package, gretl 2023c) via `tests/compare-model.py`
+  (all numbers from "Model 1:" on, rel. tol 1e-6). Run **52040359821** (commit bd4768b): **8 numeric lines,
+  0 differences** — const 52.3509 (s.e. 37.2855), sqft 0.138750 (0.0187329), R² 0.820522, F 54.86051.
+- How: readline → `runtime/readline-stub/` (header + rl_gets/initialize_readline/rl_bind_key/rl_done/readline;
+  passed as `READLINE_CFLAGS` to cli's make; configure keeps have_readline=no so complete.c isn't built).
+  Node → `-sNODERAWFS=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sSTACK_SIZE=8MB`, and `runtime/node-env.js`
+  (pre-js) copies GRETL_HOME/HOME/GRETL_WORKDIR/... from process.env into emscripten's ENV
+  (`-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE='$ENV'`). `GRETL_HOME=$GW/gretl/share/` (gretl's source share/ has
+  the installed layout). Usage: `GRETL_HOME=<gretl>/share/ node gretlcli.js -b script.inp`.
+- State: the engine runs real gretl scripts in Node with output matching native gretl. No gretl patches added.
+- Next step: E6 — test harness: run gretl's own `tests/` and `unittests/` (see their layout in the gretl
+  checkout) with native and wasm gretlcli, diff with numeric tolerance (generalise tests/compare-model.py),
+  write a CI summary. Decide the native reference: Ubuntu's gretl 2023c (fast, version skew) vs building
+  native gretl at GRETL_COMMIT in CI (same version; ~1–2 min build with `make`; probably the right choice).
+- Blockers / owner needed: none.
+- Found, not fixed: start-up prints "Failed to fork (Function not implemented)" — gretl runs `ldd` to detect
+  BLAS (docs/gaps.md). Will show up as stderr noise in E6 diffs; a small patch could fix it (E7).
+- Notes:
+  - Ubuntu's `gretl` package doesn't contain the textbook datasets (separate data package): reference runs
+    use the data files from the pinned gretl sources.
+  - In the CI log the wasm output is printed after the native run; compare-model output follows it.
+  - 2 CI cycles this session.

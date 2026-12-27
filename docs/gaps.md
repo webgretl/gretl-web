@@ -24,3 +24,15 @@ Each entry: what differs, why, where it is set, and how it could be closed.
 
 ## MPI (E2/E4)
 - `--without-mpi`: `regls_xv_mpi` and gretl's MPI features are absent, as in any native --without-mpi build.
+
+## gretlcli: no line editing (E5)
+- **Differs:** interactive gretlcli in Node reads plain lines (no history, editing or completion).
+  Batch mode (`-b`) is unaffected.
+- **Why/where:** GNU readline isn't built; `runtime/readline-stub/` supplies the few symbols
+  `cli/gretlcli.c` uses. The browser console (E8) doesn't use gretlcli's input loop anyway.
+
+## BLAS detection at start-up (E5)
+- **Differs:** `libgretl_init` runs `ldd <prefix>/lib/libgretl-1.0.so` (lib/src/gretl_utils.c) to detect the
+  BLAS variant; wasm can't spawn processes, so it prints "Failed to fork (Function not implemented)" on
+  stderr and the variant stays unknown (OpenBLAS natively). Results are unaffected; `$sysinfo`/threading
+  info may differ. Possible fix: a small `#ifdef __EMSCRIPTEN__` patch reporting OpenBLAS without `ldd`.
