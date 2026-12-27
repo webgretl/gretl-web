@@ -606,3 +606,26 @@ concrete: file names, commands, error messages, commit hashes.
   - The GUI build uses its own libgretl (configured with GUI + curl) — not the engine's. Plugins built with the
     GUI call GTK, so the console-only plugin smoke test is skipped there.
   - The port's display doesn't pass window titles to `k.display.wins` (title ''): tests match on size.
+
+### 2026-12-27 — G4: Go/no-go report — blocked (owner decision)
+- Done: owner reported the G3 GUI crashing on a menu click: "function signature mismatch in
+  g_cclosure_marshal_VOID__VOID, called from gtk_action_activate" (menu item name not given). New
+  `scripts/gui-callcheck.py` (gui.yml step "G_CALLBACK type check"; clang-18 + the port's typescan/funcs.cpp,
+  unchanged): run **52182317281** — 1282 G_CALLBACK references in gui/, 608 match, **220 mismatched (117
+  handlers, 25 files; gretl.c 124, dialogs.c 30)**, 454 unclear. 121 menu entries (GtkActionEntry) trap like
+  the owner's crash, e.g. File › Open data → `open_data(GtkAction*)` (i:v, called as ii:v). Report with all
+  counts, the fix approach, a revised estimate (P1–P7 → P1–P4) and a recommendation (Go): `docs/go-no-go.md`.
+  Artifact `gui-compile` → `t/callcheck/{mismatches,actions,unclear}.txt`, `callbacks.json`.
+- State: G4 report written; the owner decides go/no-go. OLS through the GUI was not possible (Open data traps).
+- Next step: owner decision. If Go: (1) owner answers whether the signature fixes may be plain patches instead
+  of `#ifdef __EMSCRIPTEN__` blocks (go-no-go.md, "Owner question"); (2) update ROADMAP P1–P7 to the P1–P4
+  split in go-no-go.md; (3) start P1 (gretl.c).
+- Blockers / owner needed: yes — go/no-go decision and the patch-form question.
+- Found, not fixed: none new.
+- Notes:
+  - checksigs.py (port, in gw_link) finds only functions *defined* with two types — 0 over the whole link — and
+    can't see G_CALLBACK casts. The port's typescan check.py counts struct-initialiser callbacks as untyped, so
+    it would miss gretl's menu tables; hence our own check on top of funcs' facts.
+  - gui-callcheck.py derives a signal's type from the class-struct field of the same name + user_data; when the
+    instance is a plain GtkWidget* and classes disagree, it reports "unclear" rather than guessing.
+  - The G3 site was served from the Codespace for the owner (gui-site/, untracked; server run unsandboxed).

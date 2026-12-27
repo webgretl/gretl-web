@@ -54,7 +54,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | G1 | gtksourceview | gtksourceview (3.24 or 4.x, whichever gretl prefers with GTK 3) builds against the port's GTK | S5 | done |
 | G2 | Configure and compile the GUI | gretl's `gui/` compiles against the port's GTK (compile errors fixed; link not required yet) | G1, E4 | done |
 | G3 | Link and first window | gretl's GUI links with the port's runtime into one module; the page shell (adapted from the port's `web/`) shows gretl's main window in headless Chrome, with a screenshot in CI | G2, S6 | done |
-| G4 ⚑ [owner] | Go/no-go report | Open a sample dataset and run OLS through the GUI if possible. Run `checksigs` over the whole link and count signature mismatches by file. Write `docs/go-no-go.md` with findings and a revised estimate. **Owner decides whether to continue** with the GTK route or stay with the console | G3 | todo |
+| G4 ⚑ [owner] | Go/no-go report | Open a sample dataset and run OLS through the GUI if possible. Run `checksigs` over the whole link and count signature mismatches by file. Write `docs/go-no-go.md` with findings and a revised estimate. **Owner decides whether to continue** with the GTK route or stay with the console | G3 | blocked |
 
 ## P — GUI completion
 
