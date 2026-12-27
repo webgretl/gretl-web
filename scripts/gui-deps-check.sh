@@ -15,7 +15,9 @@ GtkWidget *gsv_smoke (void) {
 }
 C
 emcc $CFLAGS $(pkg-config --cflags gtksourceview-4 | sed s/-pthread//g) -c $BLD/gsv-smoke.c -o $BLD/gsv-smoke.o
+emnm $PREFIX/lib/libgtksourceview-4.a > $BLD/gsv-nm.txt
 for s in gtk_source_view_new_with_buffer gtk_source_buffer_new_with_language gtk_source_language_manager_get_default; do
-  llvm-nm $PREFIX/lib/libgtksourceview-4.a 2>/dev/null | grep -q " T $s\$" || { echo "missing: $s"; exit 1; }
+  grep -q " T $s\$" $BLD/gsv-nm.txt || { echo "missing: $s"; grep -m3 "$s" $BLD/gsv-nm.txt; head -5 $BLD/gsv-nm.txt; exit 1; }
 done
+echo "$(grep -c ' T gtk_source_' $BLD/gsv-nm.txt) gtk_source_* functions defined"
 echo "gtksourceview-4 check: OK"
