@@ -83,8 +83,21 @@ CLASS = {}
 for c in set(parent) | set(parent.values()) | {re.sub(r'(Class|Iface|Interface)$', '', k) for k in fields}:
     if c and c[0].isupper(): CLASS[snake(c)] = c
 TEXT = {}
+def first_arg(t):
+    """g_signal_connect is a macro: the recorded argument text is the whole call; take its first argument"""
+    m = re.match(r'^\s*g_signal_connect\w*\s*\(', t)
+    if not m: return t
+    depth, i0 = 0, m.end()
+    for i in range(i0, len(t)):
+        ch = t[i]
+        if ch in '([': depth += 1
+        elif ch in ')]':
+            if depth == 0: return t[i0:i]
+            depth -= 1
+        elif ch == ',' and depth == 0: return t[i0:i]
+    return t[i0:]
 def origin(fname, line, t):
-    t = t.strip()
+    t = first_arg(t).strip()
     while True:
         m = re.match(r'^([A-Z][A-Z0-9_]+) ?\((.*)\)$', t, re.S)
         if not m: break
