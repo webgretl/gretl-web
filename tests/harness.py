@@ -10,7 +10,10 @@ does), and tests/nistcheck (NIST linear regressions). Not covered: tests/rng (ne
 tests/nist-nls (downloads data from NIST).
 
 Each run gets a fresh copy of the case's tree (scripts may write files), so runs can't interfere;
-the copy's path is replaced by <DIR> before comparing. GRETL_HOME is SRC/share/ for both.
+the copy's path is replaced by <DIR> before comparing. GRETL_HOME is native gretl's installed
+share/gretl for both. stdout and stderr are captured and compared separately (their interleaving
+differs between native stdio and Node). Missing-plugin messages are normalised; lines in DROP are
+ignored; numbers on lines containing "elapsed" aren't compared.
 Output lines are compared as text with numbers taken out; numbers match if
 |a-b| <= max(RTOL*max(|a|,|b|), ATOL) (printed values carry ~6 significant digits).
 
@@ -22,7 +25,11 @@ import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys
 
 RTOL, ATOL = 2e-5, 1e-9
 NUM = re.compile(r'(?<![\w.])[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?(?![\w.])')
-DROP = [re.compile(p) for p in (r'^Failed to fork \(Function not implemented\)$',)]
+# lines that differ for known reasons, dropped before comparing:
+# wasm: BLAS detection can't spawn ldd (docs/gaps.md); native: diagnostics printed when GRETL_HOME
+# points elsewhere than the installed share dir
+DROP = [re.compile(p) for p in (r'^Failed to fork \(Function not implemented\)$',
+                                r"^gretl is process \d+, '.*'$", r"^gretldir is maybe '.*'\?$")]
 
 def cases(src):
     out = []
@@ -40,28 +47,32 @@ def run(case, variant, a, rundir):
     tree = os.path.join(rundir, case['tree'])
     shutil.copytree(os.path.join(a.gretl, case['tree']), tree, symlinks=True)
     home = os.path.join(rundir, 'home'); os.makedirs(home)
-    env = dict(os.environ, GRETL_HOME=os.path.join(a.gretl, 'share') + '/', HOME=home, LC_ALL='C', LANG='C')
+    env = dict(os.environ, GRETL_HOME=a.share + '/', HOME=home, LC_ALL='C', LANG='C')
     if case['kind'] == 'script':
         cwd = os.path.join(rundir, os.path.dirname(case['script']))
         args = ['-b', '-q', '-e', os.path.basename(case['script'])]
         cmd = ([os.path.join(a.native_bin, 'gretlcli')] if variant == 'native'
                else [a.node, os.path.join(a.wasm_dir, 'gretlcli.js')]) + args
-    else:
-        cwd = tree
+    else:   # native nistcheck finds plugins via ../plugin/.libs, relative to its build dir
+        cwd = os.path.dirname(a.nistcheck) if variant == 'native' else tree
         cmd = ([a.nistcheck] if variant == 'native'
                else [a.node, os.path.join(a.wasm_dir, 'nistcheck.js')]) + [tree]
     t = time.time()
     try:
-        p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            timeout=a.timeout * (2 if variant == 'wasm' else 1))
-        code, text = p.returncode, p.stdout.decode('utf-8', 'replace')
+        code, out, err = p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired as e:
-        code, text = 'timeout', (e.stdout or b'').decode('utf-8', 'replace')
-    text = text.replace(rundir, '<DIR>').replace(os.path.join(a.gretl, 'share'), '<GRETL_HOME>')
-    return code, text, time.time() - t
+        code, out, err = 'timeout', e.stdout or b'', e.stderr or b''
+    fix = lambda b: (b.decode('utf-8', 'replace').replace(rundir, '<DIR>').replace(a.share, '<GRETL_HOME>')
+                     .replace(a.gretl, '<GRETL_SRC>'))
+    return code, fix(out), fix(err), time.time() - t
+
+# a plugin that isn't there: native dlopen and the wasm table (runtime gwdl.c) word it differently
+NOPLUGIN = re.compile(r'\S*?([\w-]+)\.so: (?:cannot open shared object file: No such file or directory|not linked into this program)')
 
 def norm(text):
-    return [l.rstrip() for l in text.splitlines() if not any(r.search(l) for r in DROP)]
+    return [NOPLUGIN.sub(r'<no plugin \1>', l.rstrip()) for l in text.splitlines() if not any(r.search(l) for r in DROP)]
 
 def same_line(x, y):
     if x == y:
@@ -69,6 +80,8 @@ def same_line(x, y):
     nx, ny = NUM.findall(x), NUM.findall(y)
     if NUM.sub('#', x) != NUM.sub('#', y) or len(nx) != len(ny):
         return False
+    if 'elapsed' in x:   # timings
+        return True
     for u, v in zip(nx, ny):
         u, v = float(u), float(v)
         if abs(u - v) > max(RTOL * max(abs(u), abs(v)), ATOL):
@@ -86,20 +99,13 @@ def compare(n, w):
         return f'{len(ln)} native lines, {len(lw)} wasm lines; first extra ({"native" if len(ln) > len(lw) else "wasm"}): `{extra}`'
     return None
 
-def one(case, a):
-    d = os.path.join(a.out, 'runs', case['id'].replace('/', '__'))
-    res = {'id': case['id']}
-    for v in ('native', 'wasm'):
-        rd = os.path.join(a.out, 'work', case['id'].replace('/', '__'), v)
-        shutil.rmtree(rd, ignore_errors=True); os.makedirs(rd)
-        code, text, secs = run(case, v, a, rd)
-        os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, v + '.out'), 'w').write(text)
-        res[v] = {'code': code, 'secs': round(secs, 1)}
-        res[v + '_text'] = text
-        shutil.rmtree(rd, ignore_errors=True)
+def classify(res, ntext, wtext):
+    """ntext/wtext: (stdout, stderr); stdout is compared first, then stderr"""
     nc, wc = res['native']['code'], res['wasm']['code']
-    diff = compare(res.pop('native_text'), res.pop('wasm_text'))
+    diff = compare(ntext[0], wtext[0])
+    if not diff:
+        diff = compare(ntext[1], wtext[1])
+        diff = diff and 'stderr ' + diff
     if (nc == 0) != (wc == 0):
         res['status'] = 'WASM-FAIL' if nc == 0 else 'NATIVE-FAIL'
     elif diff:
@@ -109,6 +115,28 @@ def one(case, a):
     res['detail'] = diff or (f'exit native {nc}, wasm {wc}' if nc != wc else '')
     return res
 
+def one(case, a):
+    d = os.path.join(a.out, 'runs', case['id'].replace('/', '__'))
+    res = {'id': case['id']}
+    if a.from_runs:   # recompare saved outputs (exit codes from the saved results.json)
+        old = a.old[case['id']]
+        res['native'], res['wasm'] = old['native'], old['wasm']
+        rd = os.path.join(a.from_runs, 'runs', case['id'].replace('/', '__'))
+        rd_ = lambda v, x: open(os.path.join(rd, v + x)).read() if os.path.exists(os.path.join(rd, v + x)) else ''
+        return classify(res, (rd_('native', '.out'), rd_('native', '.err')), (rd_('wasm', '.out'), rd_('wasm', '.err')))
+    for v in ('native', 'wasm'):
+        rd = os.path.join(a.out, 'work', case['id'].replace('/', '__'), v)
+        shutil.rmtree(rd, ignore_errors=True); os.makedirs(rd)
+        code, out, err, secs = run(case, v, a, rd)
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, v + '.out'), 'w').write(out)
+        open(os.path.join(d, v + '.err'), 'w').write(err)
+        res[v] = {'code': code, 'secs': round(secs, 1)}
+        res[v + '_text'] = (out, err)
+        shutil.rmtree(rd, ignore_errors=True)
+    classify(res, res.pop('native_text'), res.pop('wasm_text'))
+    return res
+
 def main():
     ap = argparse.ArgumentParser()
     for k in ('gretl', 'native-bin', 'wasm-dir', 'node', 'nistcheck', 'out'):
@@ -116,10 +144,17 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--only', default='')
+    ap.add_argument('--from-runs', default='', help='recompare the outputs saved in this earlier --out dir')
     a = ap.parse_args()
-    for k in ('gretl', 'out', 'native_bin', 'wasm_dir', 'node', 'nistcheck'):
+    for k in ('gretl', 'out', 'native_bin', 'wasm_dir', 'node', 'nistcheck') + (('from_runs',) if a.from_runs else ()):
         setattr(a, k, os.path.abspath(getattr(a, k)))   # cases run in their own directories
+    # GRETL_HOME for both: native gretl's installed share tree (complete: e.g. db/fedstl.bin is
+    # generated at install; native gretl uses it whatever GRETL_HOME says)
+    a.share = os.path.join(os.path.dirname(a.native_bin), 'share', 'gretl')
     todo = [c for c in cases(a.gretl) if a.only in c['id']]
+    if a.from_runs:
+        a.old = {r['id']: r for r in json.load(open(os.path.join(a.from_runs, 'results.json')))}
+        todo = [c for c in todo if c['id'] in a.old]
     t = time.time()
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         results = sorted(ex.map(lambda c: one(c, a), todo), key=lambda r: r['id'])
