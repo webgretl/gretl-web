@@ -334,3 +334,34 @@ concrete: file names, commands, error messages, commit hashes.
   - Compiler warnings are hidden by the port's `-w`; only default-error diagnostics show. If a later chunk
     needs warnings, build with `WARN=` (env.sh uses `${WARN--w}`).
   - The whole-link check uses `-sERROR_ON_UNDEFINED_SYMBOLS=0` so undefined symbols are listed, not fatal.
+
+### 2026-12-27 — E4: Plugins, static — done
+- Done: `scripts/gretl-plugins.sh` (engine.yml step "Plugins") builds gretl's plugins, namespaces them with the
+  port's `tools/mkmodules.py` into a static table (`modtab.c`) served by the port's `runtime/gwdl.c`
+  dlopen/dlsym, packages `$GW/gretl-out/{libgretl-1.0.a,libgretlplugins.a,modtab.o,gwdl.o}`, and runs
+  `tests/plugins-smoke.c` in Node. Run **52038508493** (commit 443d566): 42/42 plugins built (12 s), table
+  42 modules / 269 functions, link with 0 undefined symbols and 0 signature mismatches, **83 of 99 plugin
+  functions reachable through libgretl's get_plugin_function(), 0 unexpected** (the 16 others: GUI-only
+  plugins, built in G2, and regls_xv_mpi, MPI only). Details: `docs/notes/plugins.md`.
+- Patches added: `0002-csvdata-try-http-without-curl.patch` (csvdata.c called try_http, which only exists
+  with cURL — a gretl bug in any --disable-www build; guard is USE_CURL), `0003-rqfnb-void-blas-lapack.patch`
+  (quantreg plugin's own BLAS/LAPACK prototypes `int` → `void` under __EMSCRIPTEN__).
+- **Correction to E3:** E3's whole-link check used `-sERROR_ON_UNDEFINED_SYMBOLS=0`, under which wasm-ld
+  imports undefined symbols silently, so its "0 undefined" was meaningless (try_http and gw_ffi_caller
+  were in fact undefined). Fixed: `gretl-build.sh` now links with undefined symbols as errors and with the
+  port's `runtime/library_gw.js` (gw_ffi_caller, for the port's libffi shim used by glib/gobject).
+- State: engine (libgretl + 42 plugins) links into one program and runs in Node. gretlcli not built.
+- Next step: E5 — gretlcli in Node: decide readline (see docs/notes/gretl-configure.md; a stub via
+  `CROSS_READLINE_LIBS`/`READLINE_CFLAGS` is smallest), build `cli/gretlcli.c` linked like
+  `tests/plugins-smoke.c` (link line in `scripts/gretl-plugins.sh`), add gretl's `share/` data (sample
+  dataset, e.g. data4-1.gdt) to the Node FS (`--preload-file` or NODERAWFS), run an OLS script with `-b`.
+- Blockers / owner needed: none.
+- Found, not fixed: GUI-dependent plugins (xls/xlsx/ods import etc.) are absent from the engine build —
+  recorded in docs/gaps.md; matters for E8's console.
+- Notes:
+  - engine.yml now has `concurrency` (cancel-in-progress), `timeout-minutes: 30` for the job and 10 for
+    "Set up": run 52036212515 hung >10 min in ci-setup.sh, and the Codespace's gh token **cannot cancel
+    runs** (HTTP 403). Cause of the hang unknown (logs only appear when a job ends).
+  - The plugin list comes from the configured Makefile via a print rule (`make -f Makefile -f print.mk
+    print-PLUGINS`); `make -p` shows unexpanded `$(...)`.
+  - 6 CI cycles this session (one lost to the hang) — the session limit.
