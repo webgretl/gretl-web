@@ -9,6 +9,15 @@ dependencies. Status: `todo` / `doing` / `done` / `blocked` / `split`.
 Rough total: about 40 sessions. Calendar time depends on how many sessions run per week
 within the budget. Recalibrate after chunk E3, once real session costs are known.
 
+**Calibration after E3 (2026-12-27).** Done: S1–S6, E1 (split into E1a/E1b), E2, E3 — 10 chunks
+in 5 sessions (S1–S6 in one long owner-driven session). Observed: engine chunks fit one session
+with 1–4 CI cycles; CI is fast once caches exist (libgretl compiles in ~20 s, a whole engine run
+takes ~4 min; dependency rebuilds ~8–11 min). Where time went: unexpected wasm-specific
+mismatches (E1 needed a split), not build time. Estimate for the rest: E4–E9 about 8 sessions
+(E7 likely repeats 2–3 times); G1–G4 about 5; P block about 22 (P1–P7 and the repeated P14/P16
+dominate; G4 will re-estimate them from real mismatch counts). **Remaining ≈ 35 sessions,
+total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4), not the engine.
+
 ---
 
 ## S — Setup
@@ -30,7 +39,7 @@ within the budget. Recalibrate after chunk E3, once real session costs are known
 | E1a | Numeric libraries build | OpenBLAS 0.3.34 (C LAPACK), fftw3, gmp, mpfr build in CI job `numeric` and are cached; BLAS/fftw/gmp/mpfr smoke test passes in Node | S4 | done |
 | E1b | LAPACK return types for wasm | One return-type convention across OpenBLAS's C LAPACK (`int` for LAPACK, `void` for BLAS; see `docs/notes/lapack.md`): a `--whole-archive` link of `libopenblas.a` shows no signature mismatches and the smoke test with `-DWITH_LAPACK` passes | E1a | done |
 | E2 | Configure libgretl | gretl's `configure` succeeds for emscripten with `--disable-gui --disable-www --disable-openmp --without-mpi --without-odbc --without-libR`; options and any patches recorded | E1b | done |
-| E3 | Compile libgretl | `libgretl` builds as a static library; any patches are in `patches/gretl/`. **Recalibrate the roadmap's session estimates here** | E2 | todo |
+| E3 | Compile libgretl | `libgretl` builds as a static library; any patches are in `patches/gretl/`. **Recalibrate the roadmap's session estimates here** | E2 | done |
 | E4 | Plugins, static | All of gretl's plugins build and are reachable through a static `dlopen`/`dlsym` table (modelled on the port's `gwdl.c`) | E3 | todo |
 | E5 | gretlcli in Node | `gretlcli -b` runs an OLS script on a bundled sample dataset under Node with correct output | E4 | todo |
 | E6 | Test harness | A script runs gretl's own `tests/` (and `unittests/`) with native and WebAssembly gretl and diffs the output with numeric tolerance; runs in CI and writes a summary | E5 | todo |

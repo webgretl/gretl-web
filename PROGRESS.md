@@ -302,3 +302,35 @@ concrete: file names, commands, error messages, commit hashes.
   - engine.yml depends on deps.yml's caches existing for the current file hashes; if `vendor/VERSIONS` changes,
     run deps.yml first (it triggers on the same push) and re-run engine.yml after it finishes.
   - 2 CI cycles this session.
+
+### 2026-12-27 — E3: Compile libgretl — done
+- Done: `scripts/gretl-build.sh` (engine.yml step "Build libgretl", after configure) runs `make buildstamp`
+  then `make -k` in `$GW/build/gretl/lib`, and links the whole archive once with all dependencies to check
+  for undefined symbols and signature mismatches. Run **52029474809** (commit 306bd9c): `libgretl-1.0.a`
+  4.25 MB, 143 objects, make 18 s; whole link OK, **0 undefined symbols, 0 signature mismatches**.
+  Artifact `libgretl` (config.log, config.h, configure.out, lib-build.log, lib-errors.txt, whole-link.log,
+  undefined.txt). Roadmap recalibrated (note under "Rough total" in ROADMAP.md: ≈40 sessions holds).
+- Fixes (3 CI cycles):
+  1. `patches/gretl/0001-lapack-void-subroutines.patch`: `clapack_double.h` declares 320 LAPACK
+     subroutines (+ BLAS dtrsm_/dtrmm_) as `LAPACK_SUBR` = `void` under `__EMSCRIPTEN__`, `int` otherwise.
+     Left `int`: dlamc1/2/4/5_ (int in LAPACK), dlasd9_ (gone from LAPACK). Names were checked against
+     OpenBLAS's normalised definitions.
+  2. `build.h` missing → `make -C $B buildstamp` first (host tool `builddate`, HOSTCC=gcc).
+  3. strptime/setenv/localtime_r/strnlen/M_SQRT2 undeclared → `-D_BSD_SOURCE -D_XOPEN_SOURCE=700` in CFLAGS
+     (libgretl.h defines then undefines _GNU_SOURCE around <stdio.h>; harmless on glibc, hides them on musl).
+     Could be upstreamed as "don't #undef _GNU_SOURCE", but the flag needs no patch.
+  4. FE_INVALID etc. undefined (wasm has no FP exception flags) → `ac_cv_header_fenv_h=no`: gretl's own
+     no-fenv fallback. Behaviour difference recorded in the new `docs/gaps.md`.
+  5. Whole-link check: `pkg-config --libs glib-2.0` adds `-pthread` → `--shared-memory` link error; strip it
+     (the port's gw-emcc does the same). The check now fails the job if the link fails.
+  Also: `-Werror=incompatible-function-pointer-types` added to gretl's CFLAGS (CLAUDE.md); no errors.
+- State: libgretl compiles and links cleanly against deps1 + numeric prefixes. Plugins, gretlcli not built.
+- Next step: E4 — plugins: `make -k -C $GW/build/gretl/plugin` (add to gretl-build.sh), then a static
+  dlopen/dlsym table modelled on the port's `runtime/gwdl.c` (read it in the port checkout: `$GW/port/runtime/`).
+  Check how gretl loads plugins (`lib/src/plugins.c`: `get_plugin_function`, `gretl_dlopen`).
+- Blockers / owner needed: none.
+- Found, not fixed: none new (readline for gretlcli still open, see E2 entry).
+- Notes:
+  - Compiler warnings are hidden by the port's `-w`; only default-error diagnostics show. If a later chunk
+    needs warnings, build with `WARN=` (env.sh uses `${WARN--w}`).
+  - The whole-link check uses `-sERROR_ON_UNDEFINED_SYMBOLS=0` so undefined symbols are listed, not fatal.
