@@ -65,7 +65,8 @@ def run(case, variant, a, rundir):
     except subprocess.TimeoutExpired as e:
         code, out, err = 'timeout', e.stdout or b'', e.stderr or b''
     fix = lambda b: (b.decode('utf-8', 'replace').replace(rundir, '<DIR>').replace(a.share, '<GRETL_HOME>')
-                     .replace(a.gretl, '<GRETL_SRC>'))
+                     .replace(a.gretl, '<GRETL_SRC>').replace(a.plugindir, '<PLUGINDIR>')
+                     .replace('/gretl/lib/gretl-gtk2', '<PLUGINDIR>'))   # wasm: prefix /gretl
     return code, fix(out), fix(err), time.time() - t
 
 # a plugin that isn't there: native dlopen and the wasm table (runtime gwdl.c) word it differently
@@ -122,7 +123,10 @@ def one(case, a):
         old = a.old[case['id']]
         res['native'], res['wasm'] = old['native'], old['wasm']
         rd = os.path.join(a.from_runs, 'runs', case['id'].replace('/', '__'))
-        rd_ = lambda v, x: open(os.path.join(rd, v + x)).read() if os.path.exists(os.path.join(rd, v + x)) else ''
+        def rd_(v, x):
+            f = os.path.join(rd, v + x)
+            t = open(f).read() if os.path.exists(f) else ''
+            return t.replace(a.from_native_plugindir, '<PLUGINDIR>').replace('/gretl/lib/gretl-gtk2', '<PLUGINDIR>')
         return classify(res, (rd_('native', '.out'), rd_('native', '.err')), (rd_('wasm', '.out'), rd_('wasm', '.err')))
     for v in ('native', 'wasm'):
         rd = os.path.join(a.out, 'work', case['id'].replace('/', '__'), v)
@@ -145,12 +149,15 @@ def main():
     ap.add_argument('--timeout', type=int, default=300)
     ap.add_argument('--only', default='')
     ap.add_argument('--from-runs', default='', help='recompare the outputs saved in this earlier --out dir')
+    ap.add_argument('--from-native-plugindir', default='/home/runner/work/gretl-web/gretl-web/gw/native/lib/gretl-gtk2',
+                    help='with --from-runs: native plugin dir of that run (CI default)')
     a = ap.parse_args()
     for k in ('gretl', 'out', 'native_bin', 'wasm_dir', 'node', 'nistcheck') + (('from_runs',) if a.from_runs else ()):
         setattr(a, k, os.path.abspath(getattr(a, k)))   # cases run in their own directories
     # GRETL_HOME for both: native gretl's installed share tree (complete: e.g. db/fedstl.bin is
     # generated at install; native gretl uses it whatever GRETL_HOME says)
     a.share = os.path.join(os.path.dirname(a.native_bin), 'share', 'gretl')
+    a.plugindir = os.path.join(os.path.dirname(a.native_bin), 'lib', 'gretl-gtk2')
     todo = [c for c in cases(a.gretl) if a.only in c['id']]
     if a.from_runs:
         a.old = {r['id']: r for r in json.load(open(os.path.join(a.from_runs, 'results.json')))}
