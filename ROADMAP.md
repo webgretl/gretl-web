@@ -17,6 +17,7 @@ mismatches (E1 needed a split), not build time. Estimate for the rest: E4–E9 a
 (E7 likely repeats 2–3 times); G1–G4 about 5; P block about 22 (P1–P7 and the repeated P14/P16
 dominate; G4 will re-estimate them from real mismatch counts). **Remaining ≈ 35 sessions,
 total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4), not the engine.
+*G4 re-estimate (2026-12-27):* P1–P7 became P1–P4 (docs/go-no-go.md); P block about 19 sessions.
 
 ---
 
@@ -54,19 +55,22 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | G1 | gtksourceview | gtksourceview (3.24 or 4.x, whichever gretl prefers with GTK 3) builds against the port's GTK | S5 | done |
 | G2 | Configure and compile the GUI | gretl's `gui/` compiles against the port's GTK (compile errors fixed; link not required yet) | G1, E4 | done |
 | G3 | Link and first window | gretl's GUI links with the port's runtime into one module; the page shell (adapted from the port's `web/`) shows gretl's main window in headless Chrome, with a screenshot in CI | G2, S6 | done |
-| G4 ⚑ [owner] | Go/no-go report | Open a sample dataset and run OLS through the GUI if possible. Run `checksigs` over the whole link and count signature mismatches by file. Write `docs/go-no-go.md` with findings and a revised estimate. **Owner decides whether to continue** with the GTK route or stay with the console | G3 | blocked |
+| G4 ⚑ [owner] | Go/no-go report | Open a sample dataset and run OLS through the GUI if possible. Run `checksigs` over the whole link and count signature mismatches by file. Write `docs/go-no-go.md` with findings and a revised estimate. **Owner decides whether to continue** with the GTK route or stay with the console | G3 | done |
 
 ## P — GUI completion
 
 | ID | Chunk | Done when | Needs | Status |
 |---|---|---|---|---|
-| P1–P7 | Signature fixes, batches | Mismatches fixed in about 10 `gui/` files per chunk (batches set in G4 from the counts); `checksigs` clean for those files | G4 | todo |
+| P1 | Signature fixes: gretl.c | The 124 mismatched `G_CALLBACK` references in `gui/gretl.c` (menu tables, 74 handlers) fixed; `scripts/gui-callcheck.py` shows 0 mismatches there; main window test still passes | G4 | todo |
+| P2 | Signature fixes: other files | The 96 mismatches in the other 24 `gui/` files fixed; gui-callcheck shows 0 mismatched | P1 | todo |
+| P3 | Checker rules for unclear cases | gui-callcheck resolves the 454 unclear references (GretlToolItem, add_popup_item, gretl's callback structs, instance types) and lists the new mismatches | P2 | todo |
+| P4 | Signature fixes: from P3 | Mismatches found by P3 fixed (~120 expected); gui-callcheck: 0 mismatched, unclear only where documented | P3 | todo |
 | P8 | gnuplot | gnuplot with the pngcairo terminal builds against the same cairo/pango and is linked into the module as a program chosen by `argv[0]` | G3 | todo |
 | P9 | Plots in the GUI | gretl's GUI shows plots. The async gnuplot path (`g_child_watch_add`) works, or the web build uses the synchronous path | P8 | todo |
 | P10 | Stubs | `foreign` (R/Python/Octave/Stata/Ox/Julia), X-13/TRAMO, LaTeX, printing and mail fail gracefully with a clear message. URLs and manuals open via `window.open`. All recorded in `docs/gaps.md` | G3 | todo |
 | P11 | Clipboard | Text copied in gretl (output tables, model results) reaches the system clipboard | G3 | todo |
 | P12 | Files and persistence | gretl's `share/` is packed as a read-only image; "Open from computer" and "My files" buttons work; user files and settings persist in IndexedDB | G3 | todo |
-| P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P7 | todo |
+| P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P4 | todo |
 | P14 | Crash fixes, batch 1 | Crashes from P13 fixed. Repeat as P14b… as needed | P13 | todo |
 | P15 [owner] | Owner testing | Owner uses the GUI for real workflows and lists problems in `docs/feedback.md` | P14 | todo |
 | P16 | Feedback fixes, batch 1 | Items from P15 fixed. Repeat as needed | P15 | todo |

@@ -629,3 +629,15 @@ concrete: file names, commands, error messages, commit hashes.
   - gui-callcheck.py derives a signal's type from the class-struct field of the same name + user_data; when the
     instance is a plain GtkWidget* and classes disagree, it reports "unclear" rather than guessing.
   - The G3 site was served from the Codespace for the owner (gui-site/, untracked; server run unsandboxed).
+
+### 2026-12-27 — G4: Go/no-go report — done (owner decision: Go)
+- Done: **Owner decision: Go — continue with the GTK route.** The owner also decided that callback signature
+  fixes are plain, unconditional gretl patches (no `#ifdef __EMSCRIPTEN__`), still one topic per patch file;
+  recorded as an exception in CLAUDE.md ("Patches to gretl"). ROADMAP: P1–P7 replaced by the P1–P4 split from
+  docs/go-no-go.md (P1 gretl.c, P2 other files, P3 checker rules for unclear cases, P4 fixes from P3); P13 now
+  needs P1–P4; G4 done.
+- State: console stays live as the fallback; GUI work continues with P1.
+- Next step: P1 (started in this session, see next entry).
+- Blockers / owner needed: none.
+- Found, not fixed: none.
+- Notes: none.

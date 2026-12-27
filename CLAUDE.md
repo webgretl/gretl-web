@@ -91,6 +91,9 @@ Pushing to `dev` within a chunk is allowed without asking.
   libgretl. If something can't be done that way, stub it and record that in `docs/gaps.md`.
 - **Patches to gretl:** keep them in `patches/gretl/` as small, upstreamable `#ifdef __EMSCRIPTEN__` blocks,
   one topic per patch file, each with a short header saying why it's needed.
+  *Exception (owner, 2026-12-27):* callback signature fixes (handlers given their full parameter list, or
+  `_cb` wrappers) are plain, unconditional patches without `#ifdef __EMSCRIPTEN__`, since they are correct C
+  on every platform. Still one topic per patch file.
 - **Inherited patches:** patches taken from the GIMP port go in `patches/deps/` unchanged,
   with the port commit they came from recorded in `vendor/VERSIONS`.
 - **Pinned versions:** gretl, the GIMP port, Emscripten (7.0.5, matching the port) and
