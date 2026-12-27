@@ -459,7 +459,8 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: E9 is an owner chunk.
 - Found, not fixed: none.
 - Notes:
-  - No JSPI and no cross-origin isolation needed; works in any browser with wasm exceptions
-    (Chrome 95+, Firefox 100+, Safari 15.2+).
+  - No JSPI and no cross-origin isolation needed. Needs wasm SIMD and wasm exception handling; the minimum
+    browser versions depend on which exception encoding emsdk 7.0.5 emits — not checked yet (only Chrome on
+    the runner was tested).
   - 5 CI cycles this session (1 superseded): .data path in Node test, missing `cli_read_rc()` at init,
     two test-regex fixes.
