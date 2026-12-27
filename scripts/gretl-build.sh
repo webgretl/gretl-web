@@ -1,7 +1,7 @@
 #!/bin/bash
 # E3: builds libgretl (static) in $GW/build/gretl/lib, after scripts/gretl-configure.sh.
-# Then links the whole library once with all its dependencies, to list function signature
-# mismatches (each is a run-time trap on wasm; any fails this script) and undefined symbols.
+# Then links the whole library once with all its dependencies; undefined symbols and function
+# signature mismatches (each a run-time trap on wasm) fail this script.
 # Logs: $GW/build/gretl/{lib-build.log,lib-errors.txt,whole-link.log,undefined.txt}
 set -e
 : "${GW:?}"; source "$GW/port/env.sh"
@@ -21,11 +21,15 @@ fi
 echo "libgretl-1.0.a: $(stat -c %s "$lib") bytes, $(emar t "$lib" | wc -l) objects; $(grep -c 'warning:' "$B/lib-build.log" || true) warnings"
 
 T=$GW/t; mkdir -p "$T"; echo 'int main(void){return 0;}' > "$T/empty.c"
-emcc $CFLAGS "$T/empty.c" -o "$T/gretl-whole.js" $LDFLAGS -sALLOW_MEMORY_GROWTH=1 -sERROR_ON_UNDEFINED_SYMBOLS=0 \
+# undefined symbols are errors (with ERROR_ON_UNDEFINED_SYMBOLS=0 wasm-ld imports them silently);
+# library_gw.js (the port's runtime, unchanged) supplies gw_ffi_caller for its libffi shim (glib/gobject)
+emcc $CFLAGS "$T/empty.c" -o "$T/gretl-whole.js" $LDFLAGS -sALLOW_MEMORY_GROWTH=1 -sALLOW_TABLE_GROWTH=1 \
+  --js-library "$GW/port/runtime/library_gw.js" \
   -Wl,--whole-archive "$lib" -Wl,--no-whole-archive -lopenblas -lfftw3 -lmpfr -lgmp \
-  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm > "$B/whole-link.log" 2>&1 || { grep -v "undefined symbol" "$B/whole-link.log" | head -5; echo "FAIL: whole link"; exit 1; }
+  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm > "$B/whole-link.log" 2>&1 || link_failed=1
 grep -oE 'undefined symbol: [A-Za-z0-9_]+' "$B/whole-link.log" | awk '{print $3}' | sort -u > "$B/undefined.txt" || true
 echo "undefined symbols: $(wc -l < "$B/undefined.txt") — $(head -40 "$B/undefined.txt" | tr '\n' ' ')"
+[ -n "$link_failed" ] && { grep -v 'undefined symbol' "$B/whole-link.log" | head -5; echo "FAIL: whole link"; exit 1; }
 if grep -q 'signature mismatch' "$B/whole-link.log"; then
   grep -A2 'signature mismatch' "$B/whole-link.log" | head -40; echo "FAIL: signature mismatches"; exit 1
 fi

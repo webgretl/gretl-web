@@ -57,6 +57,7 @@ T=$GW/t; mkdir -p "$T"
 emcc $CFLAGS -I"$W" -I"$B" -I"$GW/gretl/lib/src" $(pkg-config --cflags glib-2.0 libxml-2.0 | sed s/-pthread//g) \
   "$ROOT/tests/plugins-smoke.c" "$O/modtab.o" "$O/gwdl.o" -o "$T/plugins-smoke.js" $LDFLAGS \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=2MB \
+  -sALLOW_TABLE_GROWTH=1 --js-library "$GW/port/runtime/library_gw.js" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp \
   $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm -lc++ -lc++abi \
   > "$T/plugins-smoke-build.log" 2>&1 || { grep -E 'error|undefined' "$T/plugins-smoke-build.log" | head -30; echo "FAIL: link"; exit 1; }

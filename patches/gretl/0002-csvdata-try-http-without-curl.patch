@@ -1,0 +1,30 @@
+Don't call try_http() in builds without cURL.
+
+Why: lib/src/csvdata.c calls try_http(), which lives in gretl_www.c; lib/Makefile compiles
+gretl_www.c only when cURL is used (configure --disable-www, as gretl-web builds), so the
+link fails with "undefined symbol: try_http". interact.c already guards its call with
+USE_CURL; this does the same and, without cURL, does what try_http's own no-cURL branch
+does (error for http(s) URLs, nothing for file names). Not emscripten-specific: any
+--disable-www build has this bug, so the guard is USE_CURL rather than __EMSCRIPTEN__.
+Generated against gretl 2118d7a; upstreamable.
+
+--- a/lib/src/csvdata.c	2026-12-27 01:10:24.333653200 +0000
++++ b/lib/src/csvdata.c	2026-12-27 01:10:24.354653200 +0000
+@@ -3922,7 +3922,17 @@
+     gretlopt opt = OPT_A; /* --all-cols */
+     int http = 0;
+ 
++#ifdef USE_CURL
+     *err = try_http(fname, csvname, &http);
++#else
++    /* gretl_www.c (try_http) is built only with cURL: do what its
++       no-cURL branch does, as interact.c guards its call */
++    if (strncmp(fname, "http://", 7) == 0 ||
++        strncmp(fname, "https://", 8) == 0) {
++        gretl_errmsg_set(_("Internet access not supported"));
++        *err = E_DATA;
++    }
++#endif
+ 
+     if (!*err && http) {
+         *err = real_import_csv(csvname, NULL, NULL, NULL,
