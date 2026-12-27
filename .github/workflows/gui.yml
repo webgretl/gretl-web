@@ -11,6 +11,7 @@ on:
       - .github/workflows/gui.yml
       - scripts/build-gui-deps.sh
       - scripts/gui-*.sh
+      - scripts/gui-*.py
       - scripts/gretl-*.sh
       - patches/gretl/**
       - web/gui/**
@@ -124,6 +125,14 @@ jobs:
         run: GRETL_PLUGINS_SMOKE=0 scripts/gretl-plugins.sh 2>&1 | tee gw/gui-plugins.out | tail -15; exit ${PIPESTATUS[0]}
       - name: Link gretl GUI and stage root image
         run: scripts/gui-link.sh 2>&1 | tee gw/gui-link.out; exit ${PIPESTATUS[0]}
+      - name: G_CALLBACK type check (G4)
+        timeout-minutes: 15
+        run: |
+          sudo apt-get install -qq -y --no-install-recommends clang-18 libclang-18-dev llvm-18-dev > gw/apt-clang.log 2>&1 || { tail -20 gw/apt-clang.log; exit 1; }
+          L=$(llvm-config-18 --libdir); mkdir -p gw/build/callcheck
+          clang++-18 -O2 -std=c++17 $(llvm-config-18 --cxxflags | sed 's/-DNDEBUG//') -fno-rtti gw/port/tools/typescan/funcs.cpp \
+            -o gw/build/callcheck/funcs "$L"/libclang-cpp.so.18.? $(llvm-config-18 --ldflags --libs)
+          python3 -I scripts/gui-callcheck.py gw/build/callcheck/funcs gw/t/callcheck 2>&1 | tee gw/gui-callcheck.out
       - name: gretl main window in Chrome
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-window.mjs 2>&1 | tee gw/gui-window.out; exit ${PIPESTATUS[0]}
@@ -132,6 +141,7 @@ jobs:
         run: |
           { echo "### gui/ compile"; echo '```'; tail -30 gw/gui-build.out 2>/dev/null || true; echo '```'
             echo "### link + stage"; echo '```'; tail -40 gw/gui-link.out 2>/dev/null || true; echo '```'
+            echo "### G_CALLBACK check"; echo '```'; cat gw/gui-callcheck.out 2>/dev/null || true; echo '```'
             echo "### window in Chrome"; echo '```'; tail -40 gw/gui-window.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
@@ -145,6 +155,8 @@ jobs:
             gw/build/gretl/gui-errors.txt
             gw/t/gui-*.log
             gw/t/gui-window*.png
+            gw/t/callcheck/*.txt
+            gw/t/callcheck/callbacks.json
           retention-days: 30
       - uses: actions/upload-artifact@v7
         if: success()
