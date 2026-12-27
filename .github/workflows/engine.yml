@@ -13,6 +13,7 @@ on:
       - tests/plugins-smoke.c
       - tests/e5-ols.inp
       - tests/compare-model.py
+      - tests/harness.py
       - runtime/**
       - patches/gretl/**
       - vendor/VERSIONS
@@ -94,3 +95,50 @@ jobs:
             gw/t/ols-*.out
             gw/t/cli-*.log
           retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gretl-wasm
+          path: |
+            gw/gretl-out/gretlcli.js
+            gw/gretl-out/gretlcli.wasm
+            gw/gretl-out/nistcheck.js
+            gw/gretl-out/nistcheck.wasm
+          retention-days: 30
+
+  harness:
+    # E6: gretl's own tests (unittests/, tests/nasty.inp, tests/nistcheck) with native gretl
+    # (same sources, scripts/native-gretl.sh) and the wasm build in Node; see tests/harness.py.
+    # Differences are reported in the summary, not failed: E7 works them off.
+    needs: libgretl
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: gretl-wasm
+          path: gw/gretl-out
+      - name: Native gretl
+        timeout-minutes: 15
+        run: scripts/native-gretl.sh
+      - name: Node
+        run: . vendor/VERSIONS && npm install -s --prefix gw/node25 "node@$NODE_BUILD_VERSION" && gw/node25/node_modules/node/bin/node --version
+      - name: Run tests
+        timeout-minutes: 25
+        run: |
+          mkdir -p gw/harness
+          python3 -I tests/harness.py --gretl gw/gretl --native-bin gw/native/bin --wasm-dir gw/gretl-out \
+            --node gw/node25/node_modules/node/bin/node --nistcheck gw/build/native/tests/nistcheck --out gw/harness
+      - name: Summary
+        if: always()
+        run: cat gw/harness/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: harness
+          path: |
+            gw/harness/summary.md
+            gw/harness/results.json
+            gw/harness/runs
+          retention-days: 30
+

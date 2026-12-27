@@ -8,12 +8,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$ROOT/vendor/VERSIONS"
 : "${GW:?}"
 S=$GW/gretl B=$GW/build/gretl
-if [ ! -d "$S/.git" ]; then
-  git init -q "$S"
-  git -C "$S" fetch -q --depth 1 "$GRETL_REPO" "$GRETL_COMMIT"
-  git -C "$S" checkout -q FETCH_HEAD
-  for p in "$ROOT"/patches/gretl/*.patch; do [ -f "$p" ] && { echo "patch: $(basename "$p")"; git -C "$S" apply "$p"; }; done
-fi
+"$ROOT/scripts/gretl-fetch.sh"
 chmod +x "$GW"/port/*.sh "$GW"/port/bin/*   # stored without the execute bit (as in deps.sh)
 source "$GW/port/env.sh"
 rm -rf "$B"; mkdir -p "$B"; cd "$B"

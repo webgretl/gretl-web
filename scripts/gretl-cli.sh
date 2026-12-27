@@ -11,16 +11,23 @@ B=$GW/build/gretl O=$GW/gretl-out T=$GW/t RL=$ROOT/runtime/readline-stub
 mkdir -p "$T"
 make -C "$B/cli" .deps gretlcli.o READLINE_CFLAGS="-I$RL" > "$T/cli-build.log" 2>&1 || { grep -E 'error' "$T/cli-build.log" | head -20; echo "FAIL: gretlcli.o"; exit 1; }
 emcc $CFLAGS -I"$RL" -c "$RL/readline-stub.c" -o "$T/readline-stub.o"
-emcc $CFLAGS "$B/cli/gretlcli.o" "$T/readline-stub.o" "$O/modtab.o" "$O/gwdl.o" -o "$O/gretlcli.js" $LDFLAGS \
-  -sNODERAWFS=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE='$ENV' \
-  --pre-js "$ROOT/runtime/node-env.js" \
+NODEFLAGS="-sNODERAWFS=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=\$ENV \
+  --pre-js $ROOT/runtime/node-env.js \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB \
-  -sALLOW_TABLE_GROWTH=1 --js-library "$GW/port/runtime/library_gw.js" \
-  "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp \
-  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm -lc++ -lc++abi \
+  -sALLOW_TABLE_GROWTH=1 --js-library $GW/port/runtime/library_gw.js \
+  $O/libgretlplugins.a $O/libgretl-1.0.a -lopenblas -lfftw3 -lmpfr -lgmp \
+  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm -lc++ -lc++abi"
+emcc $CFLAGS "$B/cli/gretlcli.o" "$T/readline-stub.o" "$O/modtab.o" "$O/gwdl.o" -o "$O/gretlcli.js" $LDFLAGS $NODEFLAGS \
   > "$T/cli-link.log" 2>&1 || { grep -E 'error|undefined' "$T/cli-link.log" | head -30; echo "FAIL: link"; exit 1; }
 if grep -q 'signature mismatch' "$T/cli-link.log"; then grep -A2 'signature mismatch' "$T/cli-link.log" | head -30; echo "FAIL: signature mismatches"; exit 1; fi
 echo "gretlcli.wasm: $(stat -c %s "$O/gretlcli.wasm") bytes"
+
+# tests/nistcheck (E6 harness): gretl's NIST linear-regression checker, linked the same way
+emcc $CFLAGS -DSTANDALONE -I"$GW/gretl/lib/src" $(pkg-config --cflags glib-2.0 libxml-2.0 | sed s/-pthread//g) \
+  -c "$GW/gretl/tests/nistcheck.c" -o "$T/nistcheck.o"
+emcc $CFLAGS "$T/nistcheck.o" "$O/modtab.o" "$O/gwdl.o" -o "$O/nistcheck.js" $LDFLAGS $NODEFLAGS \
+  > "$T/nistcheck-link.log" 2>&1 || { grep -E 'error|undefined' "$T/nistcheck-link.log" | head -20; echo "FAIL: nistcheck link"; exit 1; }
+if grep -q 'signature mismatch' "$T/nistcheck-link.log"; then grep -A2 'signature mismatch' "$T/nistcheck-link.log" | head; echo "FAIL: signature mismatches"; exit 1; fi
 
 # run: wasm gretlcli in Node vs native gretlcli
 sed "s|DATADIR|$GW/gretl/share|" "$ROOT/tests/e5-ols.inp" > "$T/ols-wasm.inp"
