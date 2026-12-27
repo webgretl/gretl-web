@@ -700,3 +700,32 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes:
   - Local patch work: the gretl checkout in $TMPDIR/gw/gretl had 0001–0008 committed as base before 0009.
   - 1 CI cycle for P2.
+
+### 2026-12-27 — Owner report: context menus in the variable list (investigation, no chunk)
+- Report: on a MacBook, Ctrl+click in the main variable list toggles the selection (as on Linux) instead of
+  opening the context menu as macOS apps do; right-click / two-finger click and Ctrl+click give no popup.
+- Findings:
+  1. **Button/modifier mapping (port's `gw-display.js`, unchanged):** `pointerdown` maps DOM `e.button`
+     0/1/2 → GDK buttons 1/2/3 (`gdkButton = [1, 2, 3, 8, 9, 1]`); a right-click or two-finger click (Chrome on
+     macOS reports `button 2`) reaches GTK as **button 3**. Mac Ctrl+click arrives as `button 0` + `ctrlKey`
+     and becomes **button 1 + GDK_CONTROL_MASK** — there is no Mac remap to button 3. `mods()` also maps Cmd
+     (metaKey) to CONTROL_MASK on Mac; the browser's `contextmenu` event is suppressed. So Ctrl+click toggling
+     the selection is GTK's normal button-1+Ctrl behaviour.
+  2. **gretl side:** the list's popup handler is `main_popup_handler` (gretl.c:1392, button-press-event; its
+     type matches, not a P1/P2 case). It tests `right_click(event)` (gui/gretl.h:57–67): under `__APPLE__` that
+     macro also accepts button 1 + Ctrl, but the wasm build isn't `__APPLE__`, so only button 3 counts. It then
+     builds a popup **only if ≥ 1 variable is selected** (`vwin_selection_count`), else returns TRUE with no
+     popup; it runs before GtkTreeView's own handler, so a right-click doesn't select the row first.
+  3. **Popup items:** built in menustate.c (`build_var_popup`, `build_selection_popup`) with
+     `g_signal_connect(item, "activate", G_CALLBACK(var_popup_click | selection_popup_click |
+     midas_popup_click))`; these return `gint` but GtkMenuItem::activate is void → a trap **when an item is
+     chosen**. gui-callcheck lists them as *unclear* (instance is `G_OBJECT(item)`; 5 classes have "activate"),
+     so they belong to **P3/P4**. They don't stop the popup from *appearing*.
+- Not determined (needs a run): why a plain right-click on a selected variable shows no popup. Candidates:
+  (a) no variable was selected at the time (no popup by design, see 2); (b) the popup GtkMenu (`gtk_menu_popup`,
+  no position function) isn't shown by the port's display; (c) an error before `gtk_menu_popup` — the browser
+  console would show it. Next check: in the P13 menu test (or a quick headless probe), open a sample dataset,
+  left-click a variable, right-click it, screenshot + console log.
+- Possible fixes (not done): Mac Ctrl+click → button 3 belongs in the page glue (a small wrapper around the
+  port's display, or a remap in our own page script) rather than in the port's file; alternatively a gretl patch
+  making `right_click()` also accept Ctrl+button 1 when the page reports a Mac. Decide in P15/P16 (owner testing).
