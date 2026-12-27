@@ -1,0 +1,25 @@
+Skip the ldd-based BLAS detection under Emscripten.
+
+Why: detect_blas_via_ldd() runs `ldd` on libgretl through g_spawn_sync() when
+gretl starts. A WebAssembly build has no processes, so the spawn fails and every
+start prints "Failed to fork (Function not implemented)". The library is linked
+statically into the module anyway, so there is nothing for ldd to inspect.
+Under __EMSCRIPTEN__ the function returns BLAS_UNKNOWN right away, which is what
+it returns natively when ldd finds no known BLAS. Generated against gretl 2118d7a.
+
+diff --git a/lib/src/gretl_utils.c b/lib/src/gretl_utils.c
+index f205697..d8be86a 100644
+--- a/lib/src/gretl_utils.c
++++ b/lib/src/gretl_utils.c
+@@ -2590,6 +2590,11 @@ static int detect_blas_via_ldd (void)
+     gint status = 0;
+     GError *gerr = NULL;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no processes to spawn: g_spawn_sync() would fail with ENOSYS */
++    return BLAS_UNKNOWN;
++#endif
++
+ #ifdef __APPLE__
+     int variant = BLAS_VECLIB;
+     gchar *argv[4];

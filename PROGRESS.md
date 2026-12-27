@@ -481,3 +481,27 @@ concrete: file names, commands, error messages, commit hashes.
     in a Codespace, open the forwarded port 8000. In the Claude sandbox the server must run unsandboxed or
     the port forward can't reach it.
   - Still worth checking before release: the console in Firefox and Safari (only Chrome has been tested).
+
+### 2026-12-27 — E9: Console release — done
+- Done: owner feedback on the console: OLS output matches native gretl, upload/download work, look and feel
+  approved; owner approved the deploy. Added `.github/workflows/pages.yml` (publishes artifact `web-console`
+  of a successful engine.yml run on `main`; also runnable by hand). Fast-forwarded `main` from 9bb5d39 to
+  6948a70 (all of S1–E8 plus the pages workflow; no force-push). Pages run 52158728805 deployed it.
+  engine.yml now also runs when pages.yml changes (1a0a335). Added `patches/gretl/0005-blas-detect-no-ldd.patch`:
+  `detect_blas_via_ldd()` returns BLAS_UNKNOWN under `__EMSCRIPTEN__`, so the start-up "Failed to fork
+  (Function not implemented)" is gone (docs/gaps.md updated).
+- State: the console is live at https://webgretl.github.io/gretl-web/ (page 200, `gretl-web.wasm` served as
+  `application/wasm`, checked with curl). The owner tested it in Chrome, Firefox and Safari. The live site is
+  still the build from before patch 0005; it is updated the next time `dev` is merged into `main` (owner's
+  go-ahead needed) and engine.yml succeeds there.
+- Next step: G1 — gtksourceview against the port's GTK. Also check that engine.yml on `dev` with patch 0005 is
+  green and the harness still shows no differences (see the commit after this entry).
+- Blockers / owner needed: none.
+- Found, not fixed: `tests/harness.py` still drops the "Failed to fork" line (DROP list); harmless, can go once
+  0005 is confirmed.
+- Notes:
+  - Actions caches are per branch: engine.yml failed on `main` (deps1 cache miss) until deps.yml had run on
+    `main`. Caches made on `main` (the default branch) are visible to `dev` too.
+  - The Pages source had to be set to "GitHub Actions" by the owner (Settings → Pages). The Codespace token
+    can't enable Pages, re-run runs or dispatch workflows (all 403): only pushes start runs.
+  - Deploy path: push to `main` → engine.yml → on success pages.yml (workflow_run) → Pages.

@@ -32,10 +32,10 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   `cli/gretlcli.c` uses. The browser console (E8) doesn't use gretlcli's input loop anyway.
 
 ## BLAS detection at start-up (E5)
-- **Differs:** `libgretl_init` runs `ldd <prefix>/lib/libgretl-1.0.so` (lib/src/gretl_utils.c) to detect the
-  BLAS variant; wasm can't spawn processes, so it prints "Failed to fork (Function not implemented)" on
-  stderr and the variant stays unknown (OpenBLAS natively). Results are unaffected; `$sysinfo`/threading
-  info may differ. Possible fix: a small `#ifdef __EMSCRIPTEN__` patch reporting OpenBLAS without `ldd`.
+- **Differs:** natively `libgretl_init` runs `ldd <prefix>/lib/libgretl-1.0.so` (lib/src/gretl_utils.c) to
+  detect the BLAS variant. wasm can't spawn processes, so `patches/gretl/0005-blas-detect-no-ldd.patch` makes
+  `detect_blas_via_ldd()` return BLAS_UNKNOWN under Emscripten (no more "Failed to fork" on stderr). The variant
+  stays unknown (OpenBLAS natively). Results are unaffected; `$sysinfo`/threading info may differ.
 
 ## Web console (E8)
 - **Plots:** no gnuplot in the browser yet; `gnuplot`/`plot` commands fail as in a native build without
