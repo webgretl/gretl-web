@@ -117,7 +117,7 @@ jobs:
         run: scripts/gui-build.sh 2>&1 | tee gw/gui-build.out; exit ${PIPESTATUS[0]}
       # G3
       - name: Plugins
-        run: scripts/gretl-plugins.sh 2>&1 | tail -15
+        run: GRETL_PLUGINS_SMOKE=0 scripts/gretl-plugins.sh 2>&1 | tee gw/gui-plugins.out | tail -15; exit ${PIPESTATUS[0]}
       - name: Link gretl GUI and stage root image
         run: scripts/gui-link.sh 2>&1 | tee gw/gui-link.out; exit ${PIPESTATUS[0]}
       - name: gretl main window in Chrome

@@ -1,0 +1,23 @@
+Skip the "running gretl as root" check under Emscripten.
+
+Why: at start-up the GUI's root_check() (gui/settings.c) asks "You seem to be
+running gretl as root. Do you really want to do this?" when getuid() == 0.
+Emscripten has no user accounts and getuid() always returns 0, so every start
+in the browser showed this dialog before the main window. Under __EMSCRIPTEN__
+root_check() returns at once. Generated against gretl 2118d7a.
+
+diff --git a/gui/settings.c b/gui/settings.c
+index 312269a..02d4db5 100644
+--- a/gui/settings.c
++++ b/gui/settings.c
+@@ -1058,6 +1058,10 @@ static void set_x12a_status (void)
+ 
+ static void root_check (void)
+ {
++#ifdef __EMSCRIPTEN__
++    /* no user accounts in the browser: getuid() always returns 0 */
++    return;
++#endif
+     if (getuid() == 0) {
+ 	int resp;
+ 

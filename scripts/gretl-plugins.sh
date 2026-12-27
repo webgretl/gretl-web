@@ -61,6 +61,9 @@ with open(out, 'w') as f:
 gone = [f'{fn} ({pname[code]})' for fn, code in funcs if pname[code] in mods and fn not in mods[pname[code]]]
 print(f'{len(funcs)} plugin functions listed in plugins.c; in a built plugin but not defined there: {", ".join(gone) or "none"}')
 PY
+# GRETL_PLUGINS_SMOKE=0 (gui.yml): with the GUI configured, some plugins call GTK, which this console-only
+# link lacks; the GUI link (scripts/gui-link.sh) covers the plugins there.
+[ "${GRETL_PLUGINS_SMOKE:-1}" = 0 ] && { echo "plugin smoke test skipped (GUI build)"; exit 0; }
 T=$GW/t; mkdir -p "$T"
 emcc $CFLAGS -I"$W" -I"$B" -I"$GW/gretl/lib/src" $(pkg-config --cflags glib-2.0 libxml-2.0 | sed s/-pthread//g) \
   "$ROOT/tests/plugins-smoke.c" "$O/modtab.o" "$O/gwdl.o" -o "$T/plugins-smoke.js" $LDFLAGS \
