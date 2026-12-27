@@ -9,7 +9,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NB=$GW/build/native; mkdir -p "$NB"
 sudo apt-get update -qq > /dev/null
 sudo apt-get install -qq -y --no-install-recommends libopenblas-dev libfftw3-dev libglib2.0-dev libxml2-dev \
-  libgmp-dev libmpfr-dev libjson-glib-dev zlib1g-dev libreadline-dev pkg-config > "$NB/apt.log" 2>&1 || { tail -20 "$NB/apt.log"; exit 1; }
+  libgmp-dev libmpfr-dev libjson-glib-dev zlib1g-dev libreadline-dev pkg-config gettext > "$NB/apt.log" 2>&1 || { tail -20 "$NB/apt.log"; exit 1; }
 "$ROOT/scripts/gretl-fetch.sh"
 cd "$NB"
 "$GW/gretl/configure" --prefix="$GW/native" \
