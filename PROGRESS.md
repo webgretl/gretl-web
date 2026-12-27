@@ -392,3 +392,28 @@ concrete: file names, commands, error messages, commit hashes.
     use the data files from the pinned gretl sources.
   - In the CI log the wasm output is printed after the native run; compare-model output follows it.
   - 2 CI cycles this session.
+
+### 2026-12-27 — E6: Test harness — done
+- Done: `tests/harness.py` + `harness` job in engine.yml (after `libgretl`, which now uploads artifact
+  `gretl-wasm`). Native reference built from the same patched sources by `scripts/native-gretl.sh` (fetch shared
+  via new `scripts/gretl-fetch.sh`, also used by gretl-configure.sh); wasm `tests/nistcheck` built in
+  `scripts/gretl-cli.sh` (link flags factored into `NODEFLAGS`). Run **52044354925** (commit ba3e4d7): 158 cases
+  in 26 s — **PASS 132, BOTH-FAIL 17, DIFF 4, WASM-FAIL 5, NATIVE-FAIL 0**. Design, normalisations and the
+  E7 work list: `docs/notes/harness.md`.
+- State: the engine is measured against native gretl on every engine.yml run (summary in the job summary,
+  outputs in artifact `harness`). The job doesn't fail on differences.
+- Next step: E7 — start with the 5 WASM-FAILs (one cause: "Failed to parse data values at obs 1",
+  gretl_xml.c:3327, on abdata/np/arma/klein .gdt; lead: the compressed-.gdt read path). Reproduce locally
+  without CI by reading `runs/<case>/wasm.err` in the harness artifact; then plugin data files (urcdata.bin),
+  nistcheck 7 vs 8 digits, ksmooth, geoplot (list in docs/notes/harness.md).
+- Blockers / owner needed: none. (Owner's call, later: tests/nist-nls fetches data from NIST — a new domain;
+  tests/rng needs TestU01. Both excluded.)
+- Found, not fixed: none beyond the E7 list.
+- Notes:
+  - Harness pitfalls found on the way (all fixed): stdout/stderr must be compared separately; native gretl
+    ignores GRETL_HOME in favour of its installed share (so both use that tree); native nistcheck must run in
+    its build dir (finds plugins via ../plugin/.libs); paths passed to the harness must be absolute.
+  - `--from-runs <artifact dir>` recomputes the comparison from saved outputs without CI — use it when only
+    normalisation changes.
+  - Artifact downloads: the blob host varies (productionresultssa1…32); allowing the whole list works.
+  - 5 CI cycles this session (one: workflow path filter missed scripts/native-gretl.sh).
