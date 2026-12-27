@@ -33,3 +33,7 @@ PUPPETEER_CORE_VERSION=26.3.0   # browser tests drive /usr/bin/google-chrome
 # Choice of BLAS/LAPACK: docs/notes/lapack.md.
 NUMERIC_TARBALLS="OpenBLAS-0.3.34.tar.gz fftw-3.3.11.tar.gz gmp-6.3.0.tar.xz mpfr-4.2.2.tar.xz"
 NUMERIC_LIBS="openblas fftw gmp mpfr"
+# GUI libraries (G1). Not in the GIMP port: URLs in vendor/sources.txt, sums in vendor/sources.sha256,
+# recipes in scripts/build-gui-deps.sh. gretl's configure prefers gtksourceview-4 with GTK 3.
+GUI_TARBALLS="gtksourceview-4.8.4.tar.xz"
+GUI_LIBS="gtksourceview"

@@ -1,0 +1,73 @@
+name: gui
+
+# G chunks: gretl's GTK 3 GUI. Starts from the deps2 prefix that deps.yml caches (same key as there);
+# on a cache miss (deps.yml still running for the same push) it builds parts 1 and 2 itself.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev, main]
+    paths:
+      - .github/workflows/gui.yml
+      - scripts/build-gui-deps.sh
+      - scripts/gui-*.sh
+      - vendor/VERSIONS
+      - vendor/sources.*
+
+env:
+  GW: ${{ github.workspace }}/gw
+
+concurrency:
+  group: gui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gui-deps:
+    # G1: gtksourceview-4 against the port's GTK, into a copy of the deps2 prefix (cached as gui-deps).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read emsdk version
+        run: . vendor/VERSIONS && echo "EMSDK_VERSION=$EMSDK_VERSION" >> "$GITHUB_ENV"
+      - name: Cache GUI prefix
+        id: cache-gui
+        uses: actions/cache@v6
+        with:
+          path: gw/prefix
+          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+      - name: Restore deps2 prefix
+        id: cache-deps2
+        if: steps.cache-gui.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: gw/prefix
+          key: deps2-${{ hashFiles('vendor/VERSIONS', 'scripts/deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+      - name: Cache emsdk
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}
+      - name: Set up
+        timeout-minutes: 10
+        run: scripts/ci-setup.sh
+      - name: Build parts 1 and 2 (deps2 cache miss)
+        if: steps.cache-gui.outputs.cache-hit != 'true' && steps.cache-deps2.outputs.cache-hit != 'true'
+        run: scripts/deps.sh DEPS1_TARBALLS DEPS1_LIBS && scripts/deps.sh DEPS2_TARBALLS DEPS2_LIBS
+      - name: Build GUI libraries
+        if: steps.cache-gui.outputs.cache-hit != 'true'
+        run: scripts/deps.sh GUI_TARBALLS GUI_LIBS scripts/build-gui-deps.sh 2>&1 | tee gw/gui-deps.out; exit ${PIPESTATUS[0]}
+      - name: Check gtksourceview
+        run: scripts/gui-deps-check.sh 2>&1 | tee gw/gui-deps-check.out; exit ${PIPESTATUS[0]}
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### GUI libraries (cache hit: ${{ steps.cache-gui.outputs.cache-hit }}, deps2: ${{ steps.cache-deps2.outputs.cache-hit }})"
+            echo '```'; tail -40 gw/gui-deps.out 2>/dev/null; tail -12 gw/gui-deps-check.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gui-deps
+          path: |
+            gw/build/gtksourceview.log
+            gw/build/gtksourceview-4.8.4/meson-logs/meson-log.txt
+          retention-days: 30
