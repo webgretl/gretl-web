@@ -729,3 +729,39 @@ concrete: file names, commands, error messages, commit hashes.
 - Possible fixes (not done): Mac Ctrl+click → button 3 belongs in the page glue (a small wrapper around the
   port's display, or a remap in our own page script) rather than in the port's file; alternatively a gretl patch
   making `right_click()` also accept Ctrl+button 1 when the page reports a Mac. Decide in P15/P16 (owner testing).
+
+### 2026-12-27 — P3: Checker rules for unclear cases — doing (with a first P4 batch)
+- Owner's test (P2 build, Chrome): opened abdata.gdt, chose **Display values from the variable list's
+  right-click popup** → "function signature mismatch in g_cclosure_marshal_VOID__VOID", via
+  gtk_widget_activate ← gtk_menu_shell_activate_item (no gtk_action_activate). **Handler: `var_popup_click`**
+  (gui/menustate.c:634, returns gint), connected at menustate.c:790 with
+  `g_signal_connect(G_OBJECT(item), "activate", ...)` in build_var_popup() — *not* through add_popup_item() as
+  the owner guessed (add_popup_item's 28 references all match). Data › Display values is a GtkAction
+  (`display_selected_cb`, fixed in P1).
+- Done (scripts/gui-callcheck.py):
+  - rule `add_popup_item()` argument 2 → GtkMenuItem::activate (28 refs, all match);
+  - rule `GretlToolItem` initialisers → `ii:v` (func is connected to GtkToolButton "clicked" or a popup
+    GtkMenuItem "activate"; 87 refs, 12 mismatched);
+  - instance class inference for g_signal_connect when the instance is a plain GObject/GtkWidget: from cast
+    macros (GTK_MENU_ITEM(x)) or the call that created the variable (`item = gtk_menu_item_new_with_label()` →
+    GtkMenuItem), as the port's typescan origin(). Pitfall fixed: g_signal_connect is a macro, so funcs records
+    the whole macro call as each argument's text; `first_arg()` extracts the real first argument.
+  - facts saved as `t/callcheck/facts.jsonl.gz` (artifact gui-compile) for local re-checks:
+    `GW=<dir> scripts/gui-callcheck.py - <dir with facts.jsonl.gz>` (rewrite /home/runner/work/gretl-web/
+    gretl-web/gw in the facts to the local GW, and use a gretl tree with the same patches for line numbers).
+- Done (P4 batch 1): `patches/gretl/0010-gui-callback-signatures-2.patch` — wrappers for the 39 new mismatches
+  (37 handlers, 13 files): popup handlers var_popup_click, selection_popup_click, midas_popup_click,
+  edit_popup_click, help_popup_click, color/plot_popup_activated (gint on void "activate"); gint handlers on
+  combo "changed", spin "value-changed", toggle "toggled"; plot_draw (void on "draw"); 12 main/viewer toolbar
+  callbacks; 3 window-list menu items. Checked: no code compares item->func with these handlers.
+- State: run **52189323669**: 1282 refs, **1142 match, 0 mismatched, 140 unclear**; gui/ 56/56; main window test
+  passes; engine 52189323656 green. The owner's served site (gui-site/) was refreshed with this build.
+- **Owner retest:** right-click popup › Display values (and the popup's other items) should now work.
+- Next step: P3 continued — the 140 unclear, by reason: callbacks stored in gretl structs (`item->func` 23,
+  `item.callback` 22, `entry.callback` 18, `child->callback` 6), ambiguous signals where the instance class
+  isn't inferable (3 candidate types 30, 2 candidate types 20), `op func` 4, `GCallback[3]` 3, other few. For
+  the struct fields: find where each struct's callback is connected (like GretlToolItem) and add INIT/assign
+  rules; then P4 batch 2 with gui-cbwrap.py.
+- Blockers / owner needed: none.
+- Found, not fixed: none new.
+- Notes: 2 CI cycles (rules; macro-argument fix verified locally from the saved facts, then patch 0010).
