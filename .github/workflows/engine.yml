@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/engine.yml
       - scripts/gretl-*.sh
+      - tests/plugins-smoke.c
       - patches/gretl/**
       - vendor/VERSIONS
 
@@ -50,11 +51,14 @@ jobs:
         run: scripts/gretl-configure.sh 2>&1 | tee gw/gretl-configure.out; exit ${PIPESTATUS[0]}
       - name: Build libgretl
         run: scripts/gretl-build.sh 2>&1 | tee gw/gretl-build.out; exit ${PIPESTATUS[0]}
+      - name: Plugins
+        run: scripts/gretl-plugins.sh 2>&1 | tee gw/gretl-plugins.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
           { echo "### gretl configure"; echo '```'; tail -10 gw/gretl-configure.out 2>/dev/null; echo '```'
-            echo "### libgretl"; echo '```'; tail -60 gw/gretl-build.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### libgretl"; echo '```'; tail -60 gw/gretl-build.out 2>/dev/null; echo '```'
+            echo "### plugins"; echo '```'; tail -60 gw/gretl-plugins.out 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -67,4 +71,7 @@ jobs:
             gw/build/gretl/lib-errors.txt
             gw/build/gretl/whole-link.log
             gw/build/gretl/undefined.txt
+            gw/build/gretl/plugin-build.log
+            gw/build/gretl/plugin-errors.txt
+            gw/build/plugtab/modtab.c
           retention-days: 30
