@@ -9,6 +9,7 @@ on:
     branches: [dev, main]
     paths:
       - .github/workflows/engine.yml
+      - .github/workflows/pages.yml
       - scripts/gretl-*.sh
       - scripts/native-gretl.sh
       - tests/plugins-smoke.c
