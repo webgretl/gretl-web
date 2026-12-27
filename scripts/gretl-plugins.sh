@@ -40,18 +40,26 @@ emcc $CFLAGS -c "$PORT/runtime/gwdl.c" -o "$O/gwdl.o"
 cp "$B/lib/.libs/libgretl-1.0.a" "$O/"
 echo "table: $(grep -c '^static const GwSym' "$W/modtab.c") modules, $(grep -o '{"[^"]*",(void\*)' "$W/modtab.c" | wc -l) functions; $(wc -l < "$W/objs.txt") objects"
 
-# smoke test: every function in gretl's plugin table must be found iff its plugin was built
-python3 -I - "$GW/gretl/lib/src/plugins.c" "$W/pluginfuncs.h" "${built[@]}" <<'PY'
+# smoke test: every function in gretl's plugin table must be found iff a built plugin defines it
+python3 -I - "$GW/gretl/lib/src/plugins.c" "$W/modtab.c" "$W/pluginfuncs.h" "$B/config.h" <<'PY'
+# expected: found exactly when the plugin defines the function (modtab.c is what was linked).
+# Listed-but-undefined functions (compiled out by #ifdef in the plugin) are reported, not failed.
 import re, sys
-src, out, built = open(sys.argv[1]).read(), sys.argv[2], set(sys.argv[3:])
+src, tab, out = open(sys.argv[1]).read(), open(sys.argv[2]).read(), sys.argv[3]
+# drop table entries under #ifdef X when config.h doesn't define X (as the compiler does)
+defined = set(re.findall(r'^#define (\w+)', open(sys.argv[4]).read(), re.M))
+src = re.sub(r'^#ifdef (\w+)\n(.*?)^#endif\n', lambda m: m.group(2) if m.group(1) in defined else '', src, flags=re.M | re.S)
 pname = dict(re.findall(r'\{\s*(P_[A-Z0-9_]+),\s*"([^"]+)"', src))
 funcs = re.findall(r'\{\s*"([^"]+)",\s*(P_[A-Z0-9_]+)\s*\}', src.split('plugin_functions[]', 1)[1])
+syms = {k: set(re.findall(r'\{"([^"]+)",\(void\*\)', v)) for k, v in re.findall(r'static const GwSym (s\d+)\[\] = \{(.*?)\{0,0\}\};', tab)}
+mods = {m: syms[k] for m, k in re.findall(r'\{"([^"]+)\.so",(s\d+)\}', tab)}
 with open(out, 'w') as f:
     f.write('static const struct { const char *func, *plugin; int built; } pf[] = {\n')
     for fn, code in funcs:
-        f.write(f'  {{"{fn}", "{pname[code]}", {int(pname[code] in built)}}},\n')
+        f.write(f'  {{"{fn}", "{pname[code]}", {int(fn in mods.get(pname[code], ()))}}},\n')
     f.write('  {0, 0, 0}\n};\n')
-print(f'{len(funcs)} plugin functions listed in plugins.c')
+gone = [f'{fn} ({pname[code]})' for fn, code in funcs if pname[code] in mods and fn not in mods[pname[code]]]
+print(f'{len(funcs)} plugin functions listed in plugins.c; in a built plugin but not defined there: {", ".join(gone) or "none"}')
 PY
 T=$GW/t; mkdir -p "$T"
 emcc $CFLAGS -I"$W" -I"$B" -I"$GW/gretl/lib/src" $(pkg-config --cflags glib-2.0 libxml-2.0 | sed s/-pthread//g) \
