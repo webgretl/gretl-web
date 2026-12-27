@@ -13,6 +13,8 @@ on:
       - scripts/gui-*.sh
       - scripts/gretl-*.sh
       - patches/gretl/**
+      - web/gui/**
+      - tests/gui-*
       - vendor/VERSIONS
       - vendor/sources.*
 
@@ -113,10 +115,20 @@ jobs:
         run: cp -a gw/prefix-numeric/. gw/prefix/ && rm -rf gw/prefix-numeric
       - name: Configure, build libgretl, compile gui/
         run: scripts/gui-build.sh 2>&1 | tee gw/gui-build.out; exit ${PIPESTATUS[0]}
+      # G3
+      - name: Plugins
+        run: scripts/gretl-plugins.sh 2>&1 | tail -15
+      - name: Link gretl GUI and stage root image
+        run: scripts/gui-link.sh 2>&1 | tee gw/gui-link.out; exit ${PIPESTATUS[0]}
+      - name: gretl main window in Chrome
+        timeout-minutes: 10
+        run: gw/node25/node_modules/node/bin/node tests/gui-window.mjs 2>&1 | tee gw/gui-window.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
-          { echo "### gui/ compile"; echo '```'; tail -60 gw/gui-build.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### gui/ compile"; echo '```'; tail -30 gw/gui-build.out 2>/dev/null || true; echo '```'
+            echo "### link + stage"; echo '```'; tail -40 gw/gui-link.out 2>/dev/null || true; echo '```'
+            echo "### window in Chrome"; echo '```'; tail -40 gw/gui-window.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -127,4 +139,12 @@ jobs:
             gw/build/gretl/configure.out
             gw/build/gretl/gui-build.log
             gw/build/gretl/gui-errors.txt
+            gw/t/gui-*.log
+            gw/t/gui-window*.png
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: gui-site
+          path: gw/gui-out
           retention-days: 30

@@ -1,0 +1,52 @@
+#!/bin/bash
+# G3: links gretl's GUI (gui/ objects from scripts/gui-build.sh) with libgretl, the plugins
+# (scripts/gretl-plugins.sh), the port's GTK stack and its runtime (link.sh gw_link, which runs the
+# port's checksigs.py first), stages the files gretl needs at run time into a root image, and writes the
+# site to $GW/gui-out (app.js, app.wasm, root.img, gw-display.js, index.html).
+# Logs: $GW/t/gui-link.log, $GW/t/gui-stage.log
+set -e
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+: "${GW:?}"; source "$GW/port/env.sh"; source "$PORT/link.sh"
+B=$GW/build/gretl O=$GW/gretl-out G=$GW/gui-out S=$GW/stage/gui T=$GW/t SRCG=$GW/gretl
+mkdir -p "$G" "$T"
+
+# --- link
+objs=$(make -s -C "$B/gui" --eval='print-objs: ; @echo $(OBJS) $(HACK_OBJ)' print-objs | tr ' ' '\n' | sed "/^$/d; s|^|$B/gui/|")
+# *_get_type table, as the port's build-test.sh (type lookup by name without dlsym)
+python3 -I "$PORT/tools/mksymtab.py" "$BLD/symtab-gretl.c" "^(gtk|gdk|g|atk|pango)_.*_get_type$" \
+  "$PREFIX"/lib/lib{gtk-3,gdk-3,gio-2.0,gobject-2.0,atk-1.0,pango-1.0,gdk_pixbuf-2.0,gtksourceview-4}.a
+emcc $CFLAGS -c "$BLD/symtab-gretl.c" -o "$BLD/symtab-gretl.o"
+L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
+s=$(date +%s)
+GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" $objs "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
+  "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi \
+  > "$T/gui-link.log" 2>&1 || link_failed=1
+echo "link took $(( $(date +%s)-s ))s"
+if [ -n "$link_failed" ]; then
+  grep -oE 'undefined symbol: [A-Za-z0-9_]+' "$T/gui-link.log" | sort -u | head -40
+  grep -iE 'mismatch|error' "$T/gui-link.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link.log"; echo "FAIL: link"; exit 1
+fi
+ls -l "$G"/app.* | awk '{print $5, $9}'
+
+# --- root image (layout as the port's build-test.sh, plus gretl's tree under /gretl = its --prefix)
+{ rm -rf "$S"; mkdir -p "$S"/{usr/share/fonts,etc,home/user/.config,tmp,usr/share/glib-2.0/schemas,usr/share/icons,usr/bin}
+  make -C "$B/share" install DESTDIR="$S" HOSTCC=gcc
+  [ -f "$B/print.mk" ] || printf 'print-%%:\n\t@echo $($*)\n' > "$B/print.mk"
+  mkdir -p "$S/gretl/lib/gretl-gtk2/data"
+  for f in $(make -s -C "$B/plugin" -f Makefile -f "$B/print.mk" print-PLUGIN_DATA); do cp "$SRCG/plugin/data/$f" "$S/gretl/lib/gretl-gtk2/data/"; done
+  GD=$S/gretl/share/gretl; mkdir -p "$GD/ui" "$GD/gtksourceview"
+  cp "$SRCG"/gui/gretlmain.xml "$SRCG"/gui/gretlmodel.xml "$GD/ui/"        # gui/Makefile install-ui
+  cp "$SRCG"/pixmaps/gretl-logo.png "$GD/"                                 # install-data
+  for f in gnuplot.lang stata.lang lpsolve.lang gfnspec.lang; do cp "$SRCG/gui/$f" "$GD/gtksourceview/"; done   # install-lang (without gretl.lang, docs/gaps.md)
+  for f in build darkslate espresso; do cp "$SRCG/share/styles/$f.xml" "$GD/gtksourceview/"; done                # install-styles
+  gcc -o "$BLD/mkpnglist" "$SRCG/gui/mkpnglist.c"                          # install-icons, with host tools
+  (cd "$BLD" && ./mkpnglist "$SRCG/share" && glib-compile-resources --sourcedir="$SRCG/share" --target="$GD/gretl-icons.gresource" gretl-icons.xml)
+  cp -r "$PREFIX/share/gtksourceview-4" "$S/usr/share/"
+  cp -r "$PREFIX/etc/fonts" "$S/etc/" 2>/dev/null || true; cp -r "$PREFIX/share/fontconfig" "$S/usr/share/"
+  cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+     /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf "$S/usr/share/fonts/"
+  glib-compile-schemas --targetdir="$S/usr/share/glib-2.0/schemas" "$PREFIX/share/glib-2.0/schemas"
+  python3 "$PORT/tools/mkimage.py" "$S" "$G/root.img"
+} > "$T/gui-stage.log" 2>&1 || { tail -20 "$T/gui-stage.log"; echo "FAIL: staging"; exit 1; }
+cp "$PORT/web/gw-display.js" "$G/"; cp "$ROOT"/web/gui/* "$G/"
+echo "stage: $(du -sh "$S/gretl" | cut -f1) gretl tree; site:"; ls -l "$G" | awk 'NR>1 {print $5, $9}'
