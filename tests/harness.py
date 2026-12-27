@@ -20,6 +20,8 @@ Output lines are compared as text with numbers taken out; numbers match if
 Results: OUT/results.json, OUT/summary.md, OUT/runs/<case>/{native,wasm}.out, diffs.
 Status per case: PASS (same exit status, same output), BOTH-FAIL (both exit non-zero, same output),
 DIFF (same exit status, output differs), WASM-FAIL (only wasm fails), NATIVE-FAIL (only native fails).
+NONDET (cases in NONDET: output differs between any two runs, only exit status compared).
+nistcheck's libgretl accuracy lines are judged against gretl's own pass mark (see NIST_OK).
 """
 import argparse, concurrent.futures as cf, json, os, re, shutil, subprocess, sys, time
 
@@ -48,6 +50,8 @@ def run(case, variant, a, rundir):
     shutil.copytree(os.path.join(a.gretl, case['tree']), tree, symlinks=True)
     home = os.path.join(rundir, 'home'); os.makedirs(home)
     env = dict(os.environ, GRETL_HOME=a.share + '/', HOME=home, LC_ALL='C', LANG='C')
+    if variant == 'wasm':   # plugin data files (urcdata.bin, ...) live in <plugin path>/data; wasm's
+        env['GRETL_PLUGIN_PATH'] = a.plugindir   # compiled-in /gretl/lib/gretl-gtk2 is empty under Node
     if case['kind'] == 'script':
         cwd = os.path.join(rundir, os.path.dirname(case['script']))
         args = ['-b', '-q', '-e', os.path.basename(case['script'])]
@@ -75,6 +79,28 @@ NOPLUGIN = re.compile(r'\S*?([\w-]+)\.so: (?:cannot open shared object file: No 
 def norm(text):
     return [NOPLUGIN.sub(r'<no plugin \1>', l.rstrip()) for l in text.splitlines() if not any(r.search(l) for r in DROP)]
 
+# Cases whose output differs between any two runs (no random seed set): only exit status is compared.
+NONDET = {'unittests/test_scripts/functions/run_ksmooth.inp': 'draws normal() without set seed'}
+
+# nistcheck: libgretl's accuracy on the ill-conditioned sets (Filip.dat) depends on BLAS rounding, so it
+# differs between OpenBLAS builds. Compare against gretl's own pass mark (>= 6 digits, tests/nistcheck.c)
+# rather than the exact figure; failures print different text ("POOR", counts in the summary) and still show.
+NIST_OK = re.compile(r'^(\* Standard libgretl: results correct to at least )(\d+)( digits)$')
+NIST_PROG = re.compile(r"'\S*nistcheck(?:\.js)?")   # program path in "You may run '... -v'"
+NIST_WC = re.compile(r'^(  \(worst-case log relative error = )([\d.]+)(\))$')
+
+def nist_norm(lines):
+    out = []
+    for l in lines:
+        m = NIST_OK.match(l)
+        w = NIST_WC.match(l)
+        if m and int(m.group(2)) >= 6:
+            l = m.group(1) + '>=6' + m.group(3)
+        elif w and out and out[-1].endswith('at least >=6 digits') and float(w.group(2)) >= 6:
+            l = w.group(1) + '>=6' + w.group(3)
+        out.append(NIST_PROG.sub("'<nistcheck>", l))
+    return out
+
 def same_line(x, y):
     if x == y:
         return True
@@ -89,8 +115,10 @@ def same_line(x, y):
             return False
     return True
 
-def compare(n, w):
+def compare(n, w, nist=False):
     ln, lw = norm(n), norm(w)
+    if nist:
+        ln, lw = nist_norm(ln), nist_norm(lw)
     for i, (x, y) in enumerate(zip(ln, lw)):
         if not same_line(x, y):
             return f'line {i+1}: native `{x.strip()[:120]}` / wasm `{y.strip()[:120]}`'
@@ -103,12 +131,16 @@ def compare(n, w):
 def classify(res, ntext, wtext):
     """ntext/wtext: (stdout, stderr); stdout is compared first, then stderr"""
     nc, wc = res['native']['code'], res['wasm']['code']
-    diff = compare(ntext[0], wtext[0])
+    nist = res['id'] == 'tests/nistcheck'
+    diff = compare(ntext[0], wtext[0], nist)
     if not diff:
-        diff = compare(ntext[1], wtext[1])
+        diff = compare(ntext[1], wtext[1], nist)
         diff = diff and 'stderr ' + diff
     if (nc == 0) != (wc == 0):
         res['status'] = 'WASM-FAIL' if nc == 0 else 'NATIVE-FAIL'
+    elif res['id'] in NONDET:
+        res['status'], res['detail'] = 'NONDET', NONDET[res['id']] + f' (exit native {nc}, wasm {wc})'
+        return res
     elif diff:
         res['status'] = 'DIFF'
     else:
@@ -166,7 +198,7 @@ def main():
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         results = sorted(ex.map(lambda c: one(c, a), todo), key=lambda r: r['id'])
     json.dump(results, open(os.path.join(a.out, 'results.json'), 'w'), indent=1)
-    order = ['PASS', 'BOTH-FAIL', 'DIFF', 'WASM-FAIL', 'NATIVE-FAIL']
+    order = ['PASS', 'BOTH-FAIL', 'DIFF', 'WASM-FAIL', 'NATIVE-FAIL', 'NONDET']
     counts = {s: sum(r['status'] == s for r in results) for s in order}
     lines = [f'### gretl test harness: native vs wasm ({len(results)} cases, {time.time()-t:.0f} s)', '',
              '| ' + ' | '.join(order) + ' |', '|' + '---|' * len(order),
