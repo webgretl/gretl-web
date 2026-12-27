@@ -664,3 +664,39 @@ concrete: file names, commands, error messages, commit hashes.
   - Local gretl checkout for patch work: `GW=$TMPDIR/gw scripts/gretl-fetch.sh`, then commit the patched tree as
     a base so `git diff` gives one patch; generate with `git diff -- gui/<file>` plus a header.
   - callbacks.json line numbers refer to the tree with all earlier patches applied.
+
+### 2026-12-27 — P2: Signature fixes: other files — done
+- Done: `patches/gretl/0009-gui-callback-signatures.patch` (plain, one topic): `_cb` wrappers for the 42
+  mismatched handlers in the 24 other gui/ files (96 references; most common: gtk_widget_destroy on "clicked",
+  16 files). `scripts/gui-cbwrap.py` extended: wrappers carry the #if/#ifdef guards all their uses share
+  (#else → negated condition; #elif stops the script), move above a block when the first use is inside one that
+  another use is outside of; void event handlers that fully handle the event (tool_item_popup, drag_to_move,
+  vwin_winlist_popup, window_list_popup, joiner_deleted) return TRUE, others FALSE; name collisions checked only
+  in the target file + headers (wrappers are static). Run **52186497767**: gui-callcheck **0 mismatched**
+  (1282 refs, 828 match, 454 unclear → P3); gui/ 56/56; main window test passes. Engine 52186497824 green.
+- Owner's test of the P1 build (Chrome): works — Model › Ordinary Least Squares runs and shows results.
+  Crashed — Plot › X-Y graph, Add › Define new variable, Data › Add observations. File › Open data shows only
+  the virtual FS (expected, P12). **To test again with the P2 build** (the owner's served site gui-site/ was
+  refreshed with run 52186497767):
+  - **Data › Add observations** and **Add › Define new variable**: should now work. Both open dialogs made by
+    gretl_dialog_new() (dlgutils.c), which connected gretl_dialog_set_destruction (returns gint) to "realize"
+    and, for blocking dialogs, gtk_main (no args) to "show" — both trapped on every such dialog; fixed in 0009.
+  - **Plot › X-Y scatter** (call_selector → selection_dialog, the same selector OLS uses): retest; 0009 fixes
+    two selector.c handlers, but if it still crashes the likely causes are plotting itself (no gnuplot: P8/P9)
+    or one of the 454 unclear callbacks (P3/P4). Please send the console error if it does.
+- State: P2 done.
+- Next step: P3 — gui-callcheck rules for the 454 unclear references (by reason: ambiguous signal name on a
+  plain GtkWidget* 251, GretlToolItem table 87, add_popup_item() 28, gretl callback structs item->func /
+  item.callback / entry.callback / child->callback 69, other 19), then list the new mismatches for P4.
+- Blockers / owner needed: none (owner retest welcome).
+- Found, not fixed:
+  - **Regression output isn't column-aligned (owner).** Cause found: gretl asks for "monospace 10"
+    (gui/settings.c:115), but in the GUI root image every `/etc/fonts/conf.d/*.conf` is a dead relative symlink
+    (`../../../share/fontconfig/conf.avail/…` resolves to `/share/…`, the files are in `/usr/share/…`), so the
+    alias rules (60-latin.conf: monospace → Noto Sans Mono, DejaVu Sans Mono) never load and fontconfig falls
+    back to DejaVu Sans. Fix: in `scripts/gui-link.sh` copy the fontconfig dir with links resolved:
+    `cp -rL "$PREFIX/etc/fonts" "$S/etc/"`. (The port's build-test.sh / our GTK smoke test has the same dead
+    links; harmless there.)
+- Notes:
+  - Local patch work: the gretl checkout in $TMPDIR/gw/gretl had 0001–0008 committed as base before 0009.
+  - 1 CI cycle for P2.
