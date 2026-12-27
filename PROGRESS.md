@@ -417,3 +417,27 @@ concrete: file names, commands, error messages, commit hashes.
     normalisation changes.
   - Artifact downloads: the blob host varies (productionresultssa1…32); allowing the whole list works.
   - 5 CI cycles this session (one: workflow path filter missed scripts/native-gretl.sh).
+
+### 2026-12-27 — E7: Engine fixes, batch 1 — done
+- Done: harness is clean. Run **52052116658** (commit b3da7bb): 158 cases — **PASS 139, BOTH-FAIL 18, DIFF 0,
+  WASM-FAIL 0, NATIVE-FAIL 0, NONDET 1** (E6: 132/17/4/5/0). One engine bug: musl's `strtod()` sets errno=EINVAL
+  on no conversion ("NA"), which gretl reads as a parse error → new `patches/gretl/0004-strtod-no-einval.patch`
+  (fixed all 5 WASM-FAILs and the geoplot stderr). Harness: wasm gets `GRETL_PLUGIN_PATH` (plugin data files),
+  `NONDET` list (run_ksmooth: unseeded RNG), nistcheck judged by gretl's 6-digit pass mark (Filip.dat differs by
+  BLAS rounding), nistcheck program path normalised. Details: `docs/notes/harness.md` § E7.
+- State: wasm libgretl + plugins match native gretl on all of gretl's unittests/tests apart from documented
+  cases. No E7b needed.
+- Next step: E8 — web console (`web_session.c` + minimal page in a Web Worker). It must put the plugin data files
+  (PLUGIN_DATA in gretl's plugin/Makefile: urcdata.bin, dwdata.gz, dfgls-*.bin, …) under
+  `/gretl/lib/gretl-gtk2/data/` and gretl's share tree under GRETL_HOME in the virtual FS.
+- Blockers / owner needed: none. (Still the owner's call, later: tests/nist-nls needs NIST downloads, tests/rng
+  needs TestU01.)
+- Found, not fixed: `run_qform_speed.inp` is a timing assertion; failed natively in this run (BOTH-FAIL), passed
+  in E6 — flaky under CI load. The start-up "Failed to fork" (BLAS detection via ldd, docs/gaps.md) is still only
+  dropped by the harness, not patched.
+- Notes:
+  - The strtod wrapper covers files including libgretl.h only; glib's g_ascii_strtod and plugin/libsvm (C++)
+    are not covered — suspect them first if an errno-related parse error appears there.
+  - Diagnosed from the E6 artifact plus a local gretl checkout (`GW=$TMPDIR/gw scripts/gretl-fetch.sh`), no
+    local wasm build needed; `--from-runs` verified the harness changes before CI.
+  - 1 CI cycle this session.

@@ -41,3 +41,23 @@ PASS 132, BOTH-FAIL 17, DIFF 4, WASM-FAIL 5, NATIVE-FAIL 0. Work list for E7:
 5. DIFF geoplot_null_geometry — wasm stderr `"A": Invalid argument` (2 lines), native none.
 BOTH-FAIL 17 are not wasm problems (same failure natively: plots need gnuplot, GUI-only plugins, scripts that
 are expected to fail). They become relevant only if native starts passing.
+
+## E7 (run 52052116658): PASS 139, BOTH-FAIL 18, DIFF 0, WASM-FAIL 0, NATIVE-FAIL 0, NONDET 1
+Causes found and fixed:
+1. WASM-FAIL ×5 and geoplot stderr: **musl's `strtod()` sets `errno = EINVAL` when nothing converts** (e.g. "NA",
+   `"A"`); glibc never does. gretl tests errno after strtod: `process_values()` (gretl_xml.c) failed at the first
+   NA ("Failed to parse data values at obs 1" — not the gzip path), csvdata.c's `converted_ok()` printed
+   `"A": Invalid argument`. A leftover EINVAL could also turn later values of XML double arrays into NA silently.
+   Fix: `patches/gretl/0004-strtod-no-einval.patch` (wrapper macro in libgretl.h). Other libraries in the
+   wasm build (glib's `g_ascii_strtod`, libsvm C++) are not covered; nothing in the harness hits them.
+2. run_adf_multi_options "p-value unknown": plugin data (`urcdata.bin`, … PLUGIN_DATA in plugin/Makefile) is read
+   from `gretl_plugin_path()/data/`. The harness now sets `GRETL_PLUGIN_PATH` to native's installed plugin dir for
+   wasm (gwdl.c finds modules by basename, so the path only affects data files). **The web build (E8) must place
+   these files under `/gretl/lib/gretl-gtk2/data/`** in its virtual file system.
+3. nistcheck 7 vs 8 digits: Filip.dat (the ill-conditioned 10th-degree polynomial); 7.04 digits wasm vs 8.03
+   native, Longley 10.94 vs 10.90 — BLAS rounding differences between OpenBLAS builds. gretl's own pass mark is
+   6 digits (tests/nistcheck.c); the harness now compares libgretl accuracy against that mark (`NIST_OK`).
+4. run_ksmooth: the script draws `normal()` without `set seed`; output differs between any two native runs.
+   Listed in `NONDET` (only exit status compared).
+Flaky: `run_qform_speed.inp` asserts one timing beats another; it failed natively too in this run (BOTH-FAIL
+under CI load). If it ever shows WASM-FAIL alone, rerun before investigating.
