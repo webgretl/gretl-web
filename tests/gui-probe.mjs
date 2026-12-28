@@ -37,7 +37,10 @@ export async function start(name, o = {}) {
   };
   // headless Chrome blocks (even screenshots) while a file picker is open: cancel every picker the page shows
   b.cancelPickers = async () => { for (;;) { const c = await p.waitForFileChooser({ timeout: 0 }).catch(() => null); if (!c) return; await c.cancel().catch(() => {}); } };
-  b.shot = (n) => p.screenshot({ path: `${T}/${n}.png` });
+  // a tab gretl opened (a manual, a link) comes to the front; screenshots of a background tab hang in headless
+  // Chrome, and its timers are throttled: close the other tabs
+  b.closeTabs = async () => { let n = 0; for (const q of await b.browser.pages()) if (q !== p) { n++; await q.close().catch(() => {}); } if (n) await p.bringToFront(); return n; };
+  b.shot = async (n) => { await b.closeTabs(); return p.screenshot({ path: `${T}/${n}.png` }); };
   b.problems = (from = 0) => b.logs.slice(from).filter((l) => /CRITICAL|abort|RuntimeError|unreachable|!!|W!|exited|stopped/i.test(l));
   return b;
 }

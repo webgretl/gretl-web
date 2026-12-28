@@ -36,6 +36,7 @@ const loadData = async () => {
   throw new Error('could not open ' + DATA);
 };
 const clean = async () => { // close what the item opened; a pending browser file picker counts as cancelled
+  await b.closeTabs();
   await b.page.evaluate(() => { window.gwRequest('pickcancel', ''); document.getElementById('toast').hidden = true; });
   for (let i = 0; i < 4; i++) {
     if ((await b.wins()).length <= 1) break;

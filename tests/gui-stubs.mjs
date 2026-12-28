@@ -57,8 +57,8 @@ const err = await b.clickMenu(guide.path);
 if (err) await fail(b, err);
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
-await b.page.screenshot({ path: T + '/gui-stubs-menu.png' });
-console.log('opened: ' + JSON.stringify(opened));
+console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}`);
+await b.shot('gui-stubs-menu');
 if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
 console.log("OK Help > User's guide opens the online manual");
 

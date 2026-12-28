@@ -74,14 +74,27 @@ Each entry: what differs, why, where it is set, and how it could be closed.
 - **Differs:** the GUI runs in a browser tab with a virtual file system: the read-only root image (gretl's
   `share/` tree, plugin data, fonts) plus files written since the page loaded. Files reach gretl through the
   page's **Open from computer** button or drag and drop (copied into the working directory `~/gretl`, then
-  opened as if dropped on gretl's main window); they leave through **My files** (download). gretl's own Open
-  dialogs see only the virtual file system, not the computer's disk.
+  opened as if dropped on gretl's main window); they leave through **My files** (download, or "Open" in gretl).
+- **Open dialogs (P12b):** gretl's "open" file dialogs (File › Open data › User file, Script files › User file,
+  Append data, Open session, function packages from a local file, …) show the **browser's file picker**
+  instead of GTK's dialog (patch 0016). The chosen file is copied into `~/gretl` and handed to gretl's own
+  handler for that dialog. Consequences: gretl's file-type filters and "remember folder" are not used; files
+  saved in gretl earlier are not on the computer, so they are reopened from File › recent files or My files ›
+  Open (or downloaded first). Open dialogs with a start folder inside gretl's files (an add-on's examples),
+  folder choosers and save dialogs keep GTK's dialog.
+- **Picker and user activation:** browsers show a file picker only shortly after a click or key press. The
+  menu click's activation survives the round trip page → worker → gretl → page (about 1.5 s in headless
+  Chrome, CI). If the picker is refused anyway (slow machine; an open dialog reached without a click), the
+  page shows a notice with **Choose file…** (a fresh click opens the picker) and ✕ (cancel). gretl waits for
+  the answer like a modal dialog, but its windows stay usable; a browser that doesn't report a cancelled
+  picker (no `cancel` event on file inputs) leaves gretl waiting until the next open dialog, which replaces it.
 - **Persistence:** in this browser only (IndexedDB `gretl-web`): `~/.gretl2rc`, everything in `~/gretl`,
   `~/.gretl/functions`, and other visible files in the home folder. Not kept: gretl's scratch files in
   `~/.gretl` (plots, session temp dirs, pid file). gretl writes `.gretl2rc` when preferences are saved and on
   File › Exit; closing the tab skips the exit, so settings changed only in passing (recent files, window
   sizes) may not be kept. Clearing the site's data in the browser, or "Reset" in My files, deletes everything.
-- **Where:** `web/gui/page.js` (keep()), `runtime/gw-app.c` ("open" request).
+- **Where:** `web/gui/page.js` (keep(), pick()), `runtime/gw-app.c` ("open" request, gw_pick_file()),
+  `patches/gretl/0016-web-browser-file-picker.patch`.
 
 ## GUI: plots (P9)
 - gretl runs external programs through `gretl_spawn()` and `get_gp_version_info()`; under Emscripten
