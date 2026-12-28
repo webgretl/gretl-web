@@ -207,6 +207,7 @@ jobs:
   menus:
     # P13: every main-window menu item, with and without data (tests/gui-menus.mjs), on the site built above,
     # in 4 parallel shards. Crashes are findings (listed in the summary), not a failure of this job.
+    # Results per shard: artifact gui-menus-<n> (gui-menus-<n>.txt has one line per item).
     needs: gui-compile
     if: always() && needs.gui-compile.result != 'cancelled'
     runs-on: ubuntu-24.04
