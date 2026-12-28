@@ -765,3 +765,19 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: none.
 - Found, not fixed: none new.
 - Notes: 2 CI cycles (rules; macro-argument fix verified locally from the saved facts, then patch 0010).
+
+### 2026-12-28 — Page glue: Mac Ctrl+click opens the context menu (owner request, no chunk)
+- Owner retest of the P3/0010 build: right-click popup › Display values **works**. Mac Ctrl+click on selected
+  variables still toggled the selection (expected, see "Owner report: context menus").
+- Done: `web/gui/index.html` (our page script; the port's `gw-display.js` unchanged) adds a capture-phase
+  `pointerdown` listener on `window`: on a Mac (same `navigator.platform` test as gw-display.js), a trusted
+  primary-button press with Ctrl and without Cmd inside `#s` is stopped and re-dispatched to the same target as
+  a DOM button-2 press (Ctrl cleared), which gw-display.js sends to GTK as **button 3**. Cmd+click is untouched
+  (gw-display maps Cmd → CONTROL_MASK = multi-select); Ctrl+Cmd+click is untouched too. The release needs no
+  remap (gw-display's `up` releases all held buttons). `?mac=1` / `?mac=0` in the URL overrides the platform
+  test, so the remap can be tried on Linux/Windows.
+- Checked: Node test with mocked events (Mac Ctrl+click → button 2/ctrl off; Cmd, plain, right-click,
+  Ctrl+Cmd, Linux, `?mac=0`, synthetic events → passed through). Not yet checked in a real browser.
+- Behaviour to expect: gretl shows the popup only if ≥ 1 variable is selected, and a right-click doesn't
+  select the row first — so select the variable (plain click) before Ctrl+clicking it.
+- Next step unchanged: P3 continued (140 unclear references).

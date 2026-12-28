@@ -2,6 +2,23 @@
 <!-- G3: gretl's GTK 3 GUI in the GIMP port's display/kernel (gw-display.js). Adapted from the port's test.html. -->
 <style>html,body{margin:0;height:100%}#s{position:relative;height:100%;background:#456;overflow:hidden;outline:0;touch-action:none}.gw-win{position:absolute;left:0;top:0}.gw-win[hidden]{display:none}</style>
 <div id=s></div><script src=gw-display.js></script><script>
+// Mac Ctrl+click = right-click (owner request, 2026-12-28). The port's gw-display.js sends it to GTK as
+// button 1 + Control, which toggles the selection, and gretl's right_click() only accepts Ctrl+button 1
+// on __APPLE__ builds. So, on a Mac, a primary-button press with Ctrl (and without Cmd) is re-sent to the
+// display as a plain button-3 press. Cmd+click is untouched (gw-display maps Cmd to Control = multi-select).
+// The release needs no remap: the display releases whatever buttons it holds. ?mac=1 / ?mac=0 overrides
+// the platform test (for testing on other systems).
+(() => { const q = new URLSearchParams(location.search).get('mac');
+  const isMac = q ? q === '1' : /Mac|iPhone|iPad/.test(navigator.platform || '');
+  if (!isMac) return;
+  window.addEventListener('pointerdown', (e) => {
+    if (!e.isTrusted || e.button !== 0 || !e.ctrlKey || e.metaKey || !e.target.closest || !e.target.closest('#s')) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const init = {}; for (const k of ['bubbles', 'cancelable', 'composed', 'clientX', 'clientY', 'screenX', 'screenY',
+      'pointerId', 'pointerType', 'isPrimary', 'width', 'height', 'pressure', 'tiltX', 'tiltY', 'shiftKey', 'altKey']) init[k] = e[k];
+    e.target.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 2, buttons: 2, ctrlKey: false, metaKey: false }));
+  }, true);
+})();
 (async()=>{ const d=new GWeb.Display(document.getElementById('s'));
 const image=await GWeb.openImage(await (await fetch('root.img')).blob());
 const module=await WebAssembly.compileStreaming(fetch('app.wasm'));
