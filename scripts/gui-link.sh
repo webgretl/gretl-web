@@ -57,6 +57,20 @@ ls -l "$G"/app.* | awk '{print $5, $9}'
 # the bundle's data
 [ "$(grep -ao 'gtksourcecompletion\.ui' "$G/app.wasm" | wc -l)" -ge 2 ] || { echo "FAIL: gtksourceview GResource data not linked"; exit 1; }
 
+# --- P14: gretl.lang (script highlighting; without it the Preferences dialog's style sampler is NULL and
+# gtk_box_pack fails). gui/Makefile makes it with mklang, a libgretl program: linked here for Node
+# like tests/nistcheck in gretl-cli.sh, and run in Node.
+make -C "$B/gui" mklang.o > "$T/mklang.log" 2>&1 || { grep -E 'error' "$T/mklang.log" | head -20; echo "FAIL: mklang.o"; exit 1; }
+emcc $CFLAGS "$B/gui/mklang.o" "$O/modtab.o" "$O/gwdl.o" -o "$BLD/mklang.js" $LDFLAGS -sNODERAWFS=1 -sENVIRONMENT=node \
+  -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=2MB \
+  -sALLOW_TABLE_GROWTH=1 --js-library "$GW/port/runtime/library_gw.js" \
+  "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp \
+  $(pkg-config --libs libxml-2.0 glib-2.0 json-glib-1.0 | sed s/-pthread//g) -lz -lm -lc++ -lc++abi \
+  >> "$T/mklang.log" 2>&1 || { grep -E 'error|undefined' "$T/mklang.log" | head -20; echo "FAIL: mklang link"; exit 1; }
+"${NODE25:-$GW/node25/node_modules/node/bin/node}" "$BLD/mklang.js" > "$BLD/gretl.lang" 2>> "$T/mklang.log" \
+  && grep -q '<language id="gretl"' "$BLD/gretl.lang" || { tail -20 "$T/mklang.log"; head -5 "$BLD/gretl.lang"; echo "FAIL: mklang run"; exit 1; }
+echo "gretl.lang: $(wc -l < "$BLD/gretl.lang") lines"
+
 # --- root image (layout as the port's build-test.sh, plus gretl's tree under /gretl = its --prefix)
 { rm -rf "$S"; mkdir -p "$S"/{usr/share/fonts,etc,home/user/.config,tmp,usr/share/glib-2.0/schemas,usr/share/icons,usr/bin}
   make -C "$B/share" install DESTDIR="$S" HOSTCC=gcc
@@ -66,7 +80,8 @@ ls -l "$G"/app.* | awk '{print $5, $9}'
   GD=$S/gretl/share/gretl; mkdir -p "$GD/ui" "$GD/gtksourceview"
   cp "$SRCG"/gui/gretlmain.xml "$SRCG"/gui/gretlmodel.xml "$GD/ui/"        # gui/Makefile install-ui
   cp "$SRCG"/pixmaps/gretl-logo.png "$GD/"                                 # install-data
-  for f in gnuplot.lang stata.lang lpsolve.lang gfnspec.lang; do cp "$SRCG/gui/$f" "$GD/gtksourceview/"; done   # install-lang (without gretl.lang, docs/gaps.md)
+  cp "$BLD/gretl.lang" "$GD/gtksourceview/"                                 # install-lang (gretl.lang: mklang above)
+  for f in gnuplot.lang stata.lang lpsolve.lang gfnspec.lang; do cp "$SRCG/gui/$f" "$GD/gtksourceview/"; done
   for f in build darkslate espresso; do cp "$SRCG/share/styles/$f.xml" "$GD/gtksourceview/"; done                # install-styles
   gcc -o "$BLD/mkpnglist" "$SRCG/gui/mkpnglist.c"                          # install-icons, with host tools
   (cd "$BLD" && ./mkpnglist "$SRCG/share" && glib-compile-resources --sourcedir="$SRCG/share" --target="$GD/gretl-icons.gresource" gretl-icons.xml)

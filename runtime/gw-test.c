@@ -4,7 +4,7 @@
  * (titles don't reach the page's display list reliably) and click real coordinates. Commands:
  *   ping                 -> "pong" (gretl's main loop is alive)
  *   menus                -> one line per menu item of every visible window with a menu bar:
- *                           "<S|I|M>|<window>|<label>|<label>..." (S sensitive item, I insensitive, M submenu);
+ *                           "<S|I|M>|<window>|<label>|<label>..." (S item a user can click: it and every menu above it sensitive, I not, M submenu);
  *                           <window> is "main" for gretl's main window, else the window's title
  *   activate <path>      -> "activated <path>" or "notfound <path>"; then, on an idle, the item is activated
  *                           as if clicked (same path syntax as above, without the first field)
@@ -95,7 +95,10 @@ static GList *items_of (GtkWidget *shell)
     return out;
 }
 
-static void list_shell (GString *out, GtkWidget *shell, const char *prefix, int depth)
+/* @reachable: every menu item above this shell is sensitive. gtk_widget_is_sensitive() doesn't follow a
+   submenu to the item it hangs from, so an item under a greyed-out menu would otherwise count as
+   sensitive although a user can't get to it (P13). */
+static void list_shell (GString *out, GtkWidget *shell, const char *prefix, int depth, gboolean reachable)
 {
     GList *l, *items = items_of(shell);
     int i = 0;
@@ -104,9 +107,11 @@ static void list_shell (GString *out, GtkWidget *shell, const char *prefix, int 
         GtkWidget *item = l->data, *sub = gtk_menu_item_get_submenu(GTK_MENU_ITEM(item));
         gchar *lab = item_label(item, i), *path = g_strdup_printf("%s|%s", prefix, lab);
 
-        g_string_append_printf(out, "%c|%s\n", sub ? 'M' : gtk_widget_is_sensitive(item) ? 'S' : 'I', path);
+        gboolean ok = reachable && gtk_widget_is_sensitive(item);
+
+        g_string_append_printf(out, "%c|%s\n", sub ? 'M' : ok ? 'S' : 'I', path);
         if (sub != NULL && depth < 6) {
-            list_shell(out, sub, path, depth + 1);
+            list_shell(out, sub, path, depth + 1, ok);
         }
         g_free(lab);
         g_free(path);
@@ -185,7 +190,7 @@ void gw_test (const char *command)
             GtkWidget *bar = find_menubar(l->data);
 
             if (bar != NULL) {
-                list_shell(out, bar, window_name(l->data), 0);
+                list_shell(out, bar, window_name(l->data), 0, TRUE);
             }
         }
         g_list_free(wins);

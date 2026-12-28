@@ -1,0 +1,32 @@
+gui: Help > Check for updates says how the browser version is updated, under Emscripten.
+
+Why: the check asks gretl's server for the latest version over cURL. In the browser that request
+fails, and update_query() ignores the error (as it does offline on any platform), so the menu item
+did nothing at all (found by the P13 menu test). A browser user also can't install a new version:
+the site serves it.
+
+Fix: under __EMSCRIPTEN__, update_query() (gui/update.c) shows a message box with the running
+version and says that reloading the page gives the latest one. Other platforms are unchanged.
+Generated against gretl 2118d7a.
+
+diff --git a/gui/update.c b/gui/update.c
+index 04162eb..3939073 100644
+--- a/gui/update.c
++++ b/gui/update.c
+@@ -88,5 +88,16 @@ int silent_update_query (void)
+ 
+ int update_query (void)
+ {
++#ifdef __EMSCRIPTEN__
++    /* the browser version is updated with the web page that serves it */
++    gchar *msg = g_strdup_printf(_("You are running gretl %s in the browser.\n"
++                                   "This version is updated with the web page: reload the page "
++                                   "to get the latest version."), GRETL_VERSION);
++
++    infobox(msg);
++    g_free(msg);
++    return 0;
++#else
+     return real_update_query(1);
++#endif
+ }
