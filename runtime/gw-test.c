@@ -16,8 +16,9 @@
  *   entry <text>         -> puts <text> into the text entry that has the focus in a dialog ("entry ok"/"noentry")
  *   ok [<title>]         -> "ok <window title>" or "nook"; then, on an idle, clicks the OK button of a dialog: a
  *                           modal one first, else the newest other window except the main one and <title>
- * geom answers "notready <x> <y>" when the position lies outside the display (a popup not yet placed:
- * P13 saw y = 23539107 for a first-level Help item); the caller asks again. (P14b: entry, ok, minibuf, close <title>)
+ * geom: when the popup's recorded origin lies outside the display (P13 saw y = 23539107 for a first-level Help
+ * item) the item is placed below its menu-bar item ("geom ... below-menubar (origin <x> <y>)"); for an item of
+ * a submenu it answers "notready <x> <y>" and the caller asks again. (P14b: entry, ok, minibuf, close <title>)
  * Labels have their mnemonic underscores removed. Not used by the page itself. */
 #include <string.h>
 #include <gtk/gtk.h>
@@ -283,7 +284,23 @@ void gw_test (const char *command)
 
             gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy);
             if (ox + x < 0 || oy + y < 0 || ox + x >= gdk_screen_get_width(scr) || oy + y >= gdk_screen_get_height(scr)) {
-                g_string_printf(out, "notready %d %d", ox + x, oy + y);
+                /* the popup's recorded origin is off the display (seen for first-level Help items, P13/P14b):
+                   a popup opens just below the menu-bar item it hangs from, so place the item from there */
+                GtkWidget *menu = gtk_widget_get_parent(item);
+                GtkWidget *att = GTK_IS_MENU(menu) ? gtk_menu_get_attach_widget(GTK_MENU(menu)) : NULL;
+                GtkWidget *atop = att != NULL ? gtk_widget_get_toplevel(att) : NULL;
+                int ax, ay, aox, aoy;
+                GtkAllocation aa;
+
+                if (att != NULL && GTK_IS_MENU_BAR(gtk_widget_get_parent(att)) && gtk_widget_get_window(atop) != NULL &&
+                    gtk_widget_translate_coordinates(att, atop, 0, 0, &ax, &ay)) {
+                    gtk_widget_get_allocation(att, &aa);
+                    gdk_window_get_origin(gtk_widget_get_window(atop), &aox, &aoy);
+                    g_string_printf(out, "geom %d %d %d %d below-menubar (origin %d %d)", aox + ax + x,
+                                    aoy + ay + aa.height + y, a.width, a.height, ox, oy);
+                } else {
+                    g_string_printf(out, "notready %d %d", ox + x, oy + y);
+                }
             } else {
                 g_string_printf(out, "geom %d %d %d %d", ox + x, oy + y, a.width, a.height);
             }

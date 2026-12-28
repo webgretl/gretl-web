@@ -54,7 +54,7 @@ const guide = help.find(i => i.kind === 'S' && /guide/i.test(i.path) && !/\|.*\|
 console.log('Help menu: ' + help.map(i => i.path.slice(10)).join(', '));
 if (!guide) await fail(b, "no Help > User's guide item");
 const err = await b.clickMenu(guide.path);
-if (err) await fail(b, err);
+if (err) await fail(b, `${err} (clicks: ${b.trace.join('; ')})`);
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
 console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
