@@ -69,3 +69,16 @@ Each entry: what differs, why, where it is set, and how it could be closed.
 - `patches/gretl/0006` skips the "running gretl as root" question (getuid() is always 0), `0007` skips the
   GNOME settings lookup for the dark-theme check (GLib aborts on the missing schema): dark themes aren't
   detected in the browser.
+
+## GUI: files and persistence (P12)
+- **Differs:** the GUI runs in a browser tab with a virtual file system: the read-only root image (gretl's
+  `share/` tree, plugin data, fonts) plus files written since the page loaded. Files reach gretl through the
+  page's **Open from computer** button or drag and drop (copied into the working directory `~/gretl`, then
+  opened as if dropped on gretl's main window); they leave through **My files** (download). gretl's own Open
+  dialogs see only the virtual file system, not the computer's disk.
+- **Persistence:** in this browser only (IndexedDB `gretl-web`): `~/.gretl2rc`, everything in `~/gretl`,
+  `~/.gretl/functions`, and other visible files in the home folder. Not kept: gretl's scratch files in
+  `~/.gretl` (plots, session temp dirs, pid file). gretl writes `.gretl2rc` when preferences are saved and on
+  File › Exit; closing the tab skips the exit, so settings changed only in passing (recent files, window
+  sizes) may not be kept. Clearing the site's data in the browser, or "Reset" in My files, deletes everything.
+- **Where:** `web/gui/page.js` (keep()), `runtime/gw-app.c` ("open" request).

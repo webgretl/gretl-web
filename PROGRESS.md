@@ -933,3 +933,36 @@ concrete: file names, commands, error messages, commit hashes.
 - Next step unchanged: **P9**.
 - Notes: 3 CI cycles (the stop rule's limit for one error: it was fixed on the third). Session total: 6 build
   cycles. A runtime test that opens the script editor belongs to P13.
+
+### 2026-12-28 — P12: Files and persistence — done
+- Owner chose P12 next (ahead of P9–P11).
+- Done:
+  - `web/gui/page.js` (new; adapted from the port's web/app.js; index.html rewritten around it, emscripten's
+    worker script stays app.js): loader with progress; boot card; **Open from computer** + drag and drop (file
+    → `~/gretl/<name>`, then an `open` request to gretl); **My files** (visible home files: download, delete,
+    "Reset gretl's settings and delete all files"); toast with Download when gretl saves a file; restart
+    button if gretl exits; **IndexedDB** store `gretl-web`: keeps `~/.gretl2rc`, `~/gretl/**`,
+    `~/.gretl/functions/**`, other visible home files; not gretl's scratch files (`~/.gretl`, *.tmp,
+    gpttmp*/gretltmp*). Writes are flushed 0.8 s after the last change and when the tab is hidden. The Mac
+    Ctrl+click remap moved from index.html into page.js unchanged. `window.gretlReady` / `window.gwFlush`
+    exist for the tests.
+  - `runtime/gw-app.c` (new, linked by gui-link.sh): strong `gw_app_request()` (GDK's is weak, as in the
+    port's GIMP patch): `open <path>` → `set_tryfile(path); open_tryfile(FALSE, TRUE)` — gretl's own drop
+    handler, so data/script/session/database/function package all go by file type. No gretl patch.
+  - "share/ as a read-only image": already true since G3 (root.img holds gretl's share tree, plugin data).
+  - `tests/gui-files.mjs` (CI step "Files and persistence (P12)", screenshots `t/gui-files-*.png`).
+  - docs/gaps.md: new section "GUI: files and persistence" (incl. that .gretl2rc is written only by
+    Preferences › OK, exit_check() and path syncs; closing the tab skips the exit).
+- State: run **52213464585** green: main window, gnuplot, and **P12 test pass**: a .inp via the file input
+  opens gretl's script editor (windows 1 → 2; screenshot shows the script in monospace — the gtksourceview
+  fixes and the fontconfig fix confirmed in a browser); a .csv brings up gretl's "Data file options" dialog
+  (its normal CSV import path); My files lists both; after reload both are restored from IndexedDB (42 + 24
+  bytes). The owner's served site (gui-site/) was refreshed.
+- Owner check: Open from computer with a real dataset (.gdt, .csv, .xlsx), My files → Download, reload the
+  tab and see the files and preferences kept.
+- Next step: **P9** (plots in the GUI), then P10, P11 in ROADMAP order.
+- Blockers / owner needed: none.
+- Found, not fixed:
+  - The script editor has no syntax highlighting (gretl.lang missing; docs/gaps.md, G3).
+  - Files gretl writes outside the home folder (e.g. /tmp) are neither listed nor kept — by design.
+- Notes: 1 CI cycle.
