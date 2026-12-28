@@ -14,7 +14,7 @@ mkdir -p "$GW"; ln -sfn ~/emsdk "$GW/emsdk"
 git init -q "$GW/port"
 git -C "$GW/port" fetch -q --depth 1 "$GIMP_PORT_REPO" "$GIMP_PORT_COMMIT"
 git -C "$GW/port" checkout -q FETCH_HEAD
-sudo apt-get update -qq > /dev/null
+timeout 180 sudo apt-get update -qq > /dev/null || timeout 180 sudo apt-get update -qq > /dev/null   # a hung mirror stalled this for 10 min once (run 52371557703)
 xargs sudo apt-get install -qq -y --no-install-recommends < "$GW/port/packages.txt" > "$GW/apt.log" 2>&1 || { tail -40 "$GW/apt.log"; exit 1; }
 python3 -m pip install -q --break-system-packages "meson>=$MESON_MIN_VERSION"
 npm install -s --prefix "$GW/node25" "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
