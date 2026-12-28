@@ -1,0 +1,411 @@
+gtksourceview 4.8.4: call signal handlers with the exact type GObject uses.
+
+Why: gtksourceview is built by gretl-web (scripts/build-gui-deps.sh), not by the GIMP port, so it has
+none of the port's signature fixes. On WebAssembly a call through a function pointer of a different type
+traps. GtkSourceView's init connects notify_buffer_cb(GtkSourceView *) to "notify::buffer", which GObject
+calls with (view, pspec, user_data): every gtk_source_view_new_with_buffer() trapped ("function signature
+mismatch at g_cclosure_marshal_VOID__PARAM", gretl: Data > Dataset info, File > Script files > New script).
+Same kind: 18 more handlers in the completion popup, completion info, context engine, search context and
+style-scheme chooser button (found by checking every g_signal_connect* in gtksourceview/ against the
+signal types in GTK's class structs).
+
+Fix, as the port does for GTK: handlers that are also blocked/disconnected by function pointer
+(g_signal_handlers_*_by_func) get their full parameter list, extra ones named unused; the others get a
+static `_cb` wrapper with the exact type. Correct C everywhere; no #ifdef.
+
+diff --git a/gtksourceview/gtksourcecompletion.c b/gtksourceview/gtksourcecompletion.c
+index 15cdf27..254745a 100644
+--- a/gtksourceview/gtksourcecompletion.c
++++ b/gtksourceview/gtksourcecompletion.c
+@@ -1700,6 +1700,22 @@ block_interactive (GtkSourceCompletion *completion)
+ 					 completion);
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++gtk_source_completion_block_interactive_cb (gpointer p0, gpointer p1)
++{
++	gtk_source_completion_block_interactive (p0);
++}
++
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++gtk_source_completion_unblock_interactive_cb (gpointer p0, gpointer p1)
++{
++	gtk_source_completion_unblock_interactive (p0);
++}
++
+ static void
+ connect_buffer (GtkSourceCompletion *completion)
+ {
+@@ -1759,25 +1775,25 @@ connect_buffer (GtkSourceCompletion *completion)
+ 
+ 	g_signal_connect_object (new_buffer,
+ 		                 "undo",
+-		                 G_CALLBACK (gtk_source_completion_block_interactive),
++		                 G_CALLBACK (gtk_source_completion_block_interactive_cb),
+ 		                 completion,
+ 		                 G_CONNECT_SWAPPED);
+ 
+ 	g_signal_connect_object (new_buffer,
+ 		                 "undo",
+-		                 G_CALLBACK (gtk_source_completion_unblock_interactive),
++		                 G_CALLBACK (gtk_source_completion_unblock_interactive_cb),
+ 		                 completion,
+ 		                 G_CONNECT_SWAPPED | G_CONNECT_AFTER);
+ 
+ 	g_signal_connect_object (new_buffer,
+ 		                 "redo",
+-		                 G_CALLBACK (gtk_source_completion_block_interactive),
++		                 G_CALLBACK (gtk_source_completion_block_interactive_cb),
+ 		                 completion,
+ 		                 G_CONNECT_SWAPPED);
+ 
+ 	g_signal_connect_object (new_buffer,
+ 		                 "redo",
+-		                 G_CALLBACK (gtk_source_completion_unblock_interactive),
++		                 G_CALLBACK (gtk_source_completion_unblock_interactive_cb),
+ 		                 completion,
+ 		                 G_CONNECT_SWAPPED | G_CONNECT_AFTER);
+ 
+@@ -1799,6 +1815,22 @@ connect_buffer (GtkSourceCompletion *completion)
+ 	}
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static gboolean
++hide_completion_cb_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	return hide_completion_cb (p0);
++}
++
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++connect_buffer_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	connect_buffer (p0);
++}
++
+ static void
+ connect_view (GtkSourceCompletion *completion,
+ 	      GtkSourceView       *view)
+@@ -1811,13 +1843,13 @@ connect_view (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_object (completion->priv->view,
+ 				 "focus-out-event",
+-				 G_CALLBACK (hide_completion_cb),
++				 G_CALLBACK (hide_completion_cb_cb),
+ 				 completion,
+ 				 G_CONNECT_SWAPPED);
+ 
+ 	g_signal_connect_object (completion->priv->view,
+ 				 "button-press-event",
+-				 G_CALLBACK (hide_completion_cb),
++				 G_CALLBACK (hide_completion_cb_cb),
+ 				 completion,
+ 				 G_CONNECT_SWAPPED);
+ 
+@@ -1829,13 +1861,13 @@ connect_view (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_object (completion->priv->view,
+ 				 "paste-clipboard",
+-				 G_CALLBACK (gtk_source_completion_block_interactive),
++				 G_CALLBACK (gtk_source_completion_block_interactive_cb),
+ 				 completion,
+ 				 G_CONNECT_SWAPPED);
+ 
+ 	g_signal_connect_object (completion->priv->view,
+ 				 "paste-clipboard",
+-				 G_CALLBACK (gtk_source_completion_unblock_interactive),
++				 G_CALLBACK (gtk_source_completion_unblock_interactive_cb),
+ 				 completion,
+ 				 G_CONNECT_SWAPPED | G_CONNECT_AFTER);
+ 
+@@ -1843,7 +1875,7 @@ connect_view (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_object (completion->priv->view,
+ 				 "notify::buffer",
+-				 G_CALLBACK (connect_buffer),
++				 G_CALLBACK (connect_buffer_cb),
+ 				 completion,
+ 				 G_CONNECT_SWAPPED);
+ }
+@@ -2025,6 +2057,14 @@ cell_icon_func (GtkTreeViewColumn *column,
+ 	}
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++gtk_source_completion_activate_proposal_cb (gpointer p0, gpointer p1, gpointer p2, gpointer p3)
++{
++	gtk_source_completion_activate_proposal (p0);
++}
++
+ static void
+ init_tree_view (GtkSourceCompletion *completion,
+ 		GtkBuilder          *builder)
+@@ -2040,7 +2080,7 @@ init_tree_view (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_swapped (completion->priv->tree_view_proposals,
+ 				  "row-activated",
+-				  G_CALLBACK (gtk_source_completion_activate_proposal),
++				  G_CALLBACK (gtk_source_completion_activate_proposal_cb),
+ 				  completion);
+ 
+ 	g_signal_connect_swapped (completion->priv->tree_view_proposals,
+@@ -2155,6 +2195,22 @@ init_tree_view (GtkSourceCompletion *completion,
+ 	gdk_rgba_free (background_color);
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++update_window_position_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	update_window_position (p0);
++}
++
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++update_info_window_visibility_cb (gpointer p0, gpointer p1)
++{
++	update_info_window_visibility (p0);
++}
++
+ static void
+ init_main_window (GtkSourceCompletion *completion,
+ 		  GtkBuilder          *builder)
+@@ -2182,7 +2238,7 @@ init_main_window (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_swapped (completion->priv->main_window,
+ 				  "size-allocate",
+-				  G_CALLBACK (update_window_position),
++				  G_CALLBACK (update_window_position_cb),
+ 				  completion);
+ 
+ 	g_signal_connect (completion->priv->main_window,
+@@ -2197,10 +2253,18 @@ init_main_window (GtkSourceCompletion *completion,
+ 
+ 	g_signal_connect_swapped (completion->priv->info_button,
+ 				  "toggled",
+-				  G_CALLBACK (update_info_window_visibility),
++				  G_CALLBACK (update_info_window_visibility_cb),
+ 				  completion);
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++update_info_position_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	update_info_position (p0);
++}
++
+ static void
+ init_info_window (GtkSourceCompletion *completion)
+ {
+@@ -2212,7 +2276,7 @@ init_info_window (GtkSourceCompletion *completion)
+ 
+ 	g_signal_connect_swapped (completion->priv->info_window,
+ 				  "size-allocate",
+-				  G_CALLBACK (update_info_position),
++				  G_CALLBACK (update_info_position_cb),
+ 				  completion);
+ 
+ 	/* Default info widget */
+diff --git a/gtksourceview/gtksourcecompletioninfo.c b/gtksourceview/gtksourcecompletioninfo.c
+index 714c132..23ddbad 100644
+--- a/gtksourceview/gtksourcecompletioninfo.c
++++ b/gtksourceview/gtksourcecompletioninfo.c
+@@ -203,6 +203,14 @@ focus_out_event_cb (GtkSourceCompletionInfo *info)
+ 	return FALSE;
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static gboolean
++focus_out_event_cb_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	return focus_out_event_cb (p0);
++}
++
+ static void
+ set_attached_to (GtkSourceCompletionInfo *info,
+ 		 GtkWidget               *attached_to)
+@@ -234,7 +242,7 @@ set_attached_to (GtkSourceCompletionInfo *info,
+ 	info->priv->focus_out_event_handler =
+ 		g_signal_connect_swapped (attached_to,
+ 					  "focus-out-event",
+-					  G_CALLBACK (focus_out_event_cb),
++					  G_CALLBACK (focus_out_event_cb_cb),
+ 					  info);
+ 
+ 	info->priv->transient_set = FALSE;
+@@ -246,6 +254,14 @@ update_attached_to (GtkSourceCompletionInfo *info)
+ 	set_attached_to (info, gtk_window_get_attached_to (GTK_WINDOW (info)));
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++update_attached_to_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	update_attached_to (p0);
++}
++
+ static void
+ gtk_source_completion_info_init (GtkSourceCompletionInfo *info)
+ {
+@@ -253,7 +269,7 @@ gtk_source_completion_info_init (GtkSourceCompletionInfo *info)
+ 
+ 	g_signal_connect (info,
+ 			  "notify::attached-to",
+-			  G_CALLBACK (update_attached_to),
++			  G_CALLBACK (update_attached_to_cb),
+ 			  NULL);
+ 
+ 	update_attached_to (info);
+diff --git a/gtksourceview/gtksourcecontextengine.c b/gtksourceview/gtksourcecontextengine.c
+index 79d7032..fd447b1 100644
+--- a/gtksourceview/gtksourcecontextengine.c
++++ b/gtksourceview/gtksourcecontextengine.c
+@@ -2503,6 +2503,14 @@ destroy_context_classes_list (GtkSourceContextEngine *ce)
+  * Detaches engine from previous buffer, and attaches to @buffer if
+  * it's not %NULL.
+  */
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++buffer_notify_highlight_syntax_cb_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	buffer_notify_highlight_syntax_cb (p0);
++}
++
+ static void
+ gtk_source_context_engine_attach_buffer (GtkSourceEngine *engine,
+ 					 GtkTextBuffer   *buffer)
+@@ -2602,7 +2610,7 @@ gtk_source_context_engine_attach_buffer (GtkSourceEngine *engine,
+ 
+ 		g_signal_connect_swapped (buffer,
+ 					  "notify::highlight-syntax",
+-					  G_CALLBACK (buffer_notify_highlight_syntax_cb),
++					  G_CALLBACK (buffer_notify_highlight_syntax_cb_cb),
+ 					  ce);
+ 
+ 		install_first_update (ce);
+diff --git a/gtksourceview/gtksourcesearchcontext.c b/gtksourceview/gtksourcesearchcontext.c
+index 9081167..6418214 100644
+--- a/gtksourceview/gtksourcesearchcontext.c
++++ b/gtksourceview/gtksourcesearchcontext.c
+@@ -2400,7 +2400,8 @@ static void
+ insert_text_before_cb (GtkSourceSearchContext *search,
+ 		       GtkTextIter            *location,
+ 		       gchar                  *text,
+-		       gint                    length)
++		       gint                    length,
++	               GtkTextBuffer *unused)
+ {
+ 	const gchar *search_text = gtk_source_search_settings_get_search_text (search->priv->settings);
+ 
+@@ -2421,7 +2422,8 @@ static void
+ insert_text_after_cb (GtkSourceSearchContext *search,
+ 		      GtkTextIter            *location,
+ 		      gchar                  *text,
+-		      gint                    length)
++		      gint                    length,
++	              GtkTextBuffer *unused)
+ {
+ 	if (gtk_source_search_settings_get_regex_enabled (search->priv->settings))
+ 	{
+@@ -2444,7 +2446,8 @@ insert_text_after_cb (GtkSourceSearchContext *search,
+ static void
+ delete_range_before_cb (GtkSourceSearchContext *search,
+ 			GtkTextIter            *delete_start,
+-			GtkTextIter            *delete_end)
++			GtkTextIter            *delete_end,
++	                GtkTextBuffer *unused)
+ {
+ 	GtkTextIter start_buffer;
+ 	GtkTextIter end_buffer;
+@@ -2483,7 +2486,8 @@ delete_range_before_cb (GtkSourceSearchContext *search,
+ static void
+ delete_range_after_cb (GtkSourceSearchContext *search,
+ 		       GtkTextIter            *start,
+-		       GtkTextIter            *end)
++		       GtkTextIter            *end,
++	               GtkTextBuffer *unused)
+ {
+ 	if (gtk_source_search_settings_get_regex_enabled (search->priv->settings))
+ 	{
+@@ -2495,6 +2499,14 @@ delete_range_after_cb (GtkSourceSearchContext *search,
+ 	}
+ }
+ 
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++sync_found_tag_cb (gpointer p0, gpointer p1, gpointer p2)
++{
++	sync_found_tag (p0);
++}
++
+ static void
+ set_buffer (GtkSourceSearchContext *search,
+ 	    GtkSourceBuffer        *buffer)
+@@ -2541,7 +2553,7 @@ set_buffer (GtkSourceSearchContext *search,
+ 
+ 	g_signal_connect_object (search->priv->buffer,
+ 				 "notify::style-scheme",
+-				 G_CALLBACK (sync_found_tag),
++				 G_CALLBACK (sync_found_tag_cb),
+ 				 search,
+ 				 G_CONNECT_SWAPPED);
+ 
+diff --git a/gtksourceview/gtksourcestyleschemechooserbutton.c b/gtksourceview/gtksourcestyleschemechooserbutton.c
+index 009cea3..01b3542 100644
+--- a/gtksourceview/gtksourcestyleschemechooserbutton.c
++++ b/gtksourceview/gtksourcestyleschemechooserbutton.c
+@@ -167,6 +167,14 @@ dialog_response (GtkDialog *dialog,
+ }
+ 
+ /* Create the dialog and connects its buttons */
++/* gretl-web: G_CALLBACK wrapper with the exact type GObject calls the handler with
++   (a call through a different function type traps on WebAssembly) */
++static void
++dialog_destroy_cb (gpointer p0, gpointer p1)
++{
++	dialog_destroy (p0, p1);
++}
++
+ static void
+ ensure_dialog (GtkSourceStyleSchemeChooserButton *button)
+ {
+@@ -220,7 +228,7 @@ ensure_dialog (GtkSourceStyleSchemeChooserButton *button)
+ 	g_signal_connect (dialog, "response",
+ 	                  G_CALLBACK (dialog_response), button);
+ 	g_signal_connect (dialog, "destroy",
+-	                  G_CALLBACK (dialog_destroy), button);
++	                  G_CALLBACK (dialog_destroy_cb), button);
+ }
+ 
+ static void
+diff --git a/gtksourceview/gtksourceview.c b/gtksourceview/gtksourceview.c
+index 1b87975..b891780 100644
+--- a/gtksourceview/gtksourceview.c
++++ b/gtksourceview/gtksourceview.c
+@@ -1309,7 +1309,8 @@ space_drawer_notify_cb (GtkSourceSpaceDrawer *space_drawer,
+ }
+ 
+ static void
+-notify_buffer_cb (GtkSourceView *view)
++notify_buffer_cb (GtkSourceView *view,
++	          GParamSpec *unused, gpointer unused1)
+ {
+ 	set_source_buffer (view, gtk_text_view_get_buffer (GTK_TEXT_VIEW (view)));
+ }

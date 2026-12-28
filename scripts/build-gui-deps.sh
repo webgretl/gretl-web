@@ -10,6 +10,7 @@ b_gtksourceview(){ local s=$SRC/gtksourceview-4.8.4
   sed -i 's/^gtksource_lib = shared_library(/gtksource_lib = library(/' $s/gtksourceview/meson.build
   sed -i "/^subdir('tests')\$/d; /^subdir('testsuite')\$/d" $s/meson.build
   grep -q '^gtksource_lib = library(' $s/gtksourceview/meson.build && ! grep -q "^subdir('tests" $s/meson.build
+  patch -d $s -p1 < $ROOT/patches/gui-deps/gtksourceview-4.8.4-callback-signatures.patch   # signal handler types
   mes gtksourceview-4.8.4 -Dgir=false -Dvapi=false -Dgtk_doc=false -Dglade_catalog=false -Dinstall_tests=false; }
 # libcurl: gretl's GUI requires it (configure refuses --disable-www with the GUI). No TLS and no optional
 # libraries; network access from the browser is a gap (docs/gaps.md). Tarball GPG-checked (Daniel Stenberg).

@@ -14,6 +14,7 @@ on:
       - scripts/gui-*.py
       - scripts/gretl-*.sh
       - patches/gretl/**
+      - patches/gui-deps/**
       - web/gui/**
       - tests/gui-*
       - vendor/VERSIONS
@@ -40,7 +41,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: gw/prefix
-          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', 'patches/gui-deps/**', '.github/workflows/deps.yml') }}
       - name: Restore deps2 prefix
         id: cache-deps2
         if: steps.cache-gui.outputs.cache-hit != 'true'
@@ -114,7 +115,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: gw/prefix
-          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', '.github/workflows/deps.yml') }}
+          key: gui-deps-${{ hashFiles('vendor/VERSIONS', 'vendor/sources.*', 'scripts/deps.sh', 'scripts/build-gui-deps.sh', 'scripts/ci-setup.sh', 'patches/deps/**', 'patches/gui-deps/**', '.github/workflows/deps.yml') }}
           fail-on-cache-miss: true
       - name: Merge prefixes
         run: cp -a gw/prefix-numeric/. gw/prefix/ && rm -rf gw/prefix-numeric
