@@ -3,13 +3,11 @@
 //     with the error and keeps running; nothing tries to fork.
 //  2. The page (web/gui/page.js) handles a request file as runtime/gw-app.c gw_open() writes it.
 //  3. Help > User's guide: the manual isn't installed, so gretl (patch 0015) opens the online copy through
-//     gretl_fork() -> gw_open() -> the page, which records it in window.gwOpened. Reported, not yet required.
+//     gretl_fork() -> gw_open() -> the page, which records it in window.gwOpened. Real clicks on the menu (P13:
+//     the windows covering gretl's main window are closed first; the probe runtime/gw-test.c gives positions).
 // Screenshot: $GW/t/gui-stubs.png. Exit code 0 = pass.
 import fs from 'fs';
-const GW = process.env.GW;
-const { boot, sleep } = await import(GW + '/port/tests/driver.mjs');
-const T = GW + '/t', LOG = T + '/gui-stubs.log';
-process.env.GW_LOG = LOG; fs.writeFileSync(LOG, '');
+import { start, sleep, T } from './gui-probe.mjs';
 const fail = async (b, msg) => { console.log('FAIL ' + msg); console.log(b.logs.filter(l => /rror|CRITICAL|!!|W!|abort|exit|fork|spawn|gw-req/i.test(l)).slice(0, 40).join('\n')); await b.page.screenshot({ path: T + '/gui-stubs.png' }); await b.close(); process.exit(1); };
 const ready = async (b) => { for (let t = 0; t < 240; t++) { if (await b.page.evaluate(() => !!window.gretlReady)) return; await sleep(500); } await fail(b, 'gretl not ready'); };
 const wins = (b) => b.page.evaluate(() => k.display.wins.filter(w => w.visible && w.w >= 200 && w.h >= 150).map(w => ({ x: w.x, y: w.y, w: w.w, h: w.h })));
@@ -17,7 +15,7 @@ const wins = (b) => b.page.evaluate(() => k.display.wins.filter(w => w.visible &
 const dir = fs.mkdtempSync(T + '/stubs-'), INP = dir + '/gw-foreign.inp';
 fs.writeFileSync(INP, 'nulldata 5\nforeign language=R\n  print(1)\nend foreign\n');
 
-const b = await boot(GW + '/gui-out', 'index.html', { w: 1024, h: 768, log: false });
+const b = await start('gui-stubs', { w: 1024, h: 768 });
 await ready(b);
 
 // 1. a foreign block
@@ -49,21 +47,20 @@ if (!/gretl-keys\.pdf can't be shown.*download/s.test(note)) await fail(b, `no d
 console.log('download notice: ' + note.slice(0, 80) + '...');
 await b.page.evaluate(() => { window.gwOpened.length = 0; document.getElementById('toast').hidden = true; });
 
-// 3. Help > User's guide
-// (from the keyboard, Alt+H and Down only highlight "Help"; its menu opens with a click. In a 1024x768 page the
-// main window's "Help" is at (+543, +84) from its corner, shadow included (runs 52225450170, 52226181685).) U picks "User's guide".
-const mw = (await wins(b)).sort((p, q) => q.w * q.h - p.w * p.h)[0];
-console.log('main window: ' + JSON.stringify(mw));
-await b.page.mouse.click(mw.x + 543, mw.y + 84); await sleep(1500);
-await b.page.screenshot({ path: T + '/gui-stubs-menu.png' });
-await b.page.keyboard.press('u');
+// 3. Help > User's guide, with real clicks. (In P10 the click landed on the script editor covering the main window.)
+await b.probe('close'); await sleep(1000);
+const help = (await b.menus()).filter(i => /^main\|Help\|/.test(i.path));
+const guide = help.find(i => i.kind === 'S' && /guide/i.test(i.path) && !/\|.*\|.*\|/.test(i.path));
+console.log('Help menu: ' + help.map(i => i.path.slice(10)).join(', '));
+if (!guide) await fail(b, "no Help > User's guide item");
+const err = await b.clickMenu(guide.path);
+if (err) await fail(b, err);
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
+await b.page.screenshot({ path: T + '/gui-stubs-menu.png' });
 console.log('opened: ' + JSON.stringify(opened));
-// Not yet a failure: in headless Chrome the Help menu doesn't open (neither from the keyboard nor with a click;
-// screenshot gui-stubs-menu.png). Driving menus reliably is chunk P13's job.
-const viaMenu = opened.some(s => /^url https:\/\/downloads\.sourceforge\.net\/project\/gretl\/manual\/gretl-guide.*\.pdf$/.test(s));
-console.log(viaMenu ? "OK Help > User's guide opens the online manual" : "NOT VERIFIED Help > User's guide (the menu did not open in headless Chrome)");
+if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
+console.log("OK Help > User's guide opens the online manual");
 
 if (!(await b.page.evaluate(() => !!window.gretlReady))) await fail(b, 'gretl exited');
 const errs = b.logs.filter(l => /^!!|^W!/.test(l));

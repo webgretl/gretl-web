@@ -25,6 +25,7 @@ const boot = async (phase) => {
   if (b) await b.close().catch(() => {});
   b = await start(`gui-menus-${shard}`);
   if (!(await b.ready())) throw new Error('gretl not ready after boot');
+  b.cancelPickers(); // the open dialogs show the browser's picker (P12b); cancelled at once
   await sleep(1500);
   if (phase === 'data') await loadData();
 };

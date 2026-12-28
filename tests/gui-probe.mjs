@@ -35,6 +35,8 @@ export async function start(name, o = {}) {
     }
     return null;
   };
+  // headless Chrome blocks (even screenshots) while a file picker is open: cancel every picker the page shows
+  b.cancelPickers = async () => { for (;;) { const c = await p.waitForFileChooser({ timeout: 0 }).catch(() => null); if (!c) return; await c.cancel().catch(() => {}); } };
   b.shot = (n) => p.screenshot({ path: `${T}/${n}.png` });
   b.problems = (from = 0) => b.logs.slice(from).filter((l) => /CRITICAL|abort|RuntimeError|unreachable|!!|W!|exited|stopped/i.test(l));
   return b;

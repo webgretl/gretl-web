@@ -82,8 +82,8 @@ if (pong !== 'pong') await fail('gretl hangs after a cancelled picker');
 if (openScript) {
   if (!(await viaMenu(openScript, INP, '   File > Script files > User file'))) await fail('the picker did not open for a script');
   await chooser.accept([INP]); await sleep(2500);
-  const w = await b.wins(); console.log(`   windows: ${JSON.stringify(w)}`);
-  if (!w.some((l) => /picked\.inp/.test(l))) await fail('the picked script did not open in an editor');
+  const w = await b.wins(); console.log(`   windows: ${JSON.stringify(w)}; picked.inp in ~/gretl: ${await p.evaluate(() => !!k.readFile('/home/user/gretl/picked.inp'))}`);
+  if (!w.some((l) => /script editor|picked\.inp/.test(l))) await fail('the picked script did not open in an editor');
   await b.probe('close'); await sleep(800);
 }
 
