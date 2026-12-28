@@ -58,6 +58,7 @@ if (err) await fail(b, err);
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
 console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
+const clicked = opened.length > 0;
 if (!opened.length) { // the click or the handler? the same item activated through the probe
   await b.shot('gui-stubs-menu-click');
   console.log('probe: ' + await b.probe('activate ' + guide.path));
@@ -66,7 +67,8 @@ if (!opened.length) { // the click or the handler? the same item activated throu
 }
 await b.shot('gui-stubs-menu');
 if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
-console.log("OK Help > User's guide opens the online manual");
+if (!clicked) await fail(b, `Help > ${guide.path.slice(10)} works through the probe but not with real clicks (geom? clicks: ${b.trace.join('; ')})`);
+console.log("OK Help > User's guide opens the online manual (real clicks)");
 
 if (!(await b.page.evaluate(() => !!window.gretlReady))) await fail(b, 'gretl exited');
 const errs = b.logs.filter(l => /^!!|^W!/.test(l));

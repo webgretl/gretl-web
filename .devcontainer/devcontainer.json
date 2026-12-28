@@ -6,5 +6,5 @@
     "ghcr.io/devcontainers/features/github-cli:1": {},
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
-  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq python3"
+  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq python3 libgtk-3-dev"
 }

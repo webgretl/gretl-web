@@ -10,7 +10,14 @@
  *                           as if clicked (same path syntax as above, without the first field)
  *   geom <path>          -> "geom <x> <y> <w> <h>" of the item in screen (page) pixels, "notfound" if not shown
  *   wins                 -> one line per visible top-level window: "<main|modal|window>|<title>"
- *   close                -> asks every visible window but the main one to close (as its close button does)
+ *   close [<title>]      -> asks every visible window but the main one (and the one titled <title>, if given)
+ *                           to close (as its close button does)
+ *   minibuf              -> "minibuf"; then, on an idle, opens gretl's command entry (as Alt-x in the main window)
+ *   entry <text>         -> puts <text> into the text entry that has the focus in a dialog ("entry ok"/"noentry")
+ *   ok [<title>]         -> "ok <window title>" or "nook"; then, on an idle, clicks the OK button of a dialog: a
+ *                           modal one first, else the newest other window except the main one and <title>
+ * geom answers "notready <x> <y>" when the position lies outside the display (a popup not yet placed:
+ * P13 saw y = 23539107 for a first-level Help item); the caller asks again. (P14b: entry, ok, minibuf, close <title>)
  * Labels have their mnemonic underscores removed. Not used by the page itself. */
 #include <string.h>
 #include <gtk/gtk.h>
@@ -18,6 +25,7 @@
 int gw_page_request (const char *what, const char *arg);   /* runtime/gw-app.c */
 void gw_test (const char *command);
 
+void minibuf_callback (void);   /* gretl's gui/callbacks.c */
 extern void *mdata;   /* gretl's windata_t *mdata (gui/gretl.c); its first member is the main GtkWindow */
 
 static GtkWidget *main_window (void)
@@ -177,6 +185,65 @@ static gboolean activate_later (gpointer item)
     return G_SOURCE_REMOVE;
 }
 
+static gboolean minibuf_later (gpointer unused)
+{
+    minibuf_callback();
+    return G_SOURCE_REMOVE;
+}
+
+/* the first visible, sensitive OK button (stock "gtk-ok" or label "OK") inside @w */
+static GtkWidget *find_ok (GtkWidget *w)
+{
+    GtkWidget *found = NULL;
+    GList *l, *kids;
+
+    if (GTK_IS_BUTTON(w) && gtk_widget_get_visible(w) && gtk_widget_is_sensitive(w)) {
+        const char *lab = gtk_button_get_label(GTK_BUTTON(w));
+
+        if (lab != NULL && (!strcmp(lab, "gtk-ok") || !strcmp(lab, "_OK") || !strcmp(lab, "OK"))) {
+            return w;
+        }
+    }
+    if (!GTK_IS_CONTAINER(w)) {
+        return NULL;
+    }
+    kids = gtk_container_get_children(GTK_CONTAINER(w));
+    for (l = kids; l != NULL && found == NULL; l = l->next) {
+        found = find_ok(l->data);
+    }
+    g_list_free(kids);
+    return found;
+}
+
+static gboolean click_later (gpointer button)
+{
+    if (gtk_widget_get_toplevel(button) != button && gtk_widget_get_visible(button)) {
+        gtk_button_clicked(GTK_BUTTON(button));
+    }
+    g_object_unref(button);
+    return G_SOURCE_REMOVE;
+}
+
+/* a window to act on: a modal one first, else the last listed; never the main one or one titled @keep */
+static GtkWidget *pick_window (GList *wins, const char *keep)
+{
+    GtkWidget *pick = NULL;
+    GList *l;
+
+    for (l = wins; l != NULL; l = l->next) {
+        const char *t = gtk_window_get_title(l->data);
+
+        if (l->data == main_window() || (keep != NULL && t != NULL && !strcmp(t, keep))) {
+            continue;
+        }
+        if (gtk_window_get_modal(l->data)) {
+            return l->data;
+        }
+        pick = l->data;
+    }
+    return pick;
+}
+
 void gw_test (const char *command)
 {
     GString *out = g_string_new(NULL);
@@ -212,8 +279,14 @@ void gw_test (const char *command)
             gtk_widget_get_window(top) != NULL &&
             gtk_widget_translate_coordinates(item, top, 0, 0, &x, &y)) {
             gtk_widget_get_allocation(item, &a);
+            GdkScreen *scr = gtk_widget_get_screen(top);
+
             gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy);
-            g_string_printf(out, "geom %d %d %d %d", ox + x, oy + y, a.width, a.height);
+            if (ox + x < 0 || oy + y < 0 || ox + x >= gdk_screen_get_width(scr) || oy + y >= gdk_screen_get_height(scr)) {
+                g_string_printf(out, "notready %d %d", ox + x, oy + y);
+            } else {
+                g_string_printf(out, "geom %d %d %d %d", ox + x, oy + y, a.width, a.height);
+            }
         } else {
             g_string_append(out, "notfound");
         }
@@ -225,18 +298,50 @@ void gw_test (const char *command)
                                    gtk_window_get_title(l->data) ? gtk_window_get_title(l->data) : "");
         }
         g_list_free(wins);
-    } else if (strcmp(command, "close") == 0) {
+    } else if (strcmp(command, "close") == 0 || g_str_has_prefix(command, "close ")) {
+        const char *keep = command[5] == ' ' ? command + 6 : NULL;
         int n = 0;
 
         wins = visible_windows();
         for (l = wins; l != NULL; l = l->next) {
-            if (l->data != main_window()) {
+            const char *t = gtk_window_get_title(l->data);
+
+            if (l->data != main_window() && !(keep != NULL && t != NULL && !strcmp(t, keep))) {
                 gtk_window_close(l->data);
                 n++;
             }
         }
         g_list_free(wins);
         g_string_printf(out, "closed %d", n);
+    } else if (strcmp(command, "minibuf") == 0) {
+        g_string_append(out, "minibuf");
+        g_idle_add(minibuf_later, NULL);
+    } else if (g_str_has_prefix(command, "entry ")) {
+        GtkWidget *win, *focus;
+
+        wins = visible_windows();
+        win = pick_window(wins, NULL);
+        focus = win != NULL ? gtk_window_get_focus(GTK_WINDOW(win)) : NULL;
+        if (focus != NULL && GTK_IS_ENTRY(focus)) {
+            gtk_entry_set_text(GTK_ENTRY(focus), command + 6);
+            g_string_append(out, "entry ok");
+        } else {
+            g_string_append(out, "noentry");
+        }
+        g_list_free(wins);
+    } else if (strcmp(command, "ok") == 0 || g_str_has_prefix(command, "ok ")) {
+        GtkWidget *win, *button;
+
+        wins = visible_windows();
+        win = pick_window(wins, command[2] == ' ' ? command + 3 : NULL);
+        button = win != NULL ? find_ok(win) : NULL;
+        if (button != NULL) {
+            g_string_printf(out, "ok %s", window_name(win));
+            g_idle_add(click_later, g_object_ref(button));
+        } else {
+            g_string_append(out, "nook");
+        }
+        g_list_free(wins);
     } else {
         g_string_printf(out, "unknown %s", command);
     }

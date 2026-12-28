@@ -21,7 +21,16 @@ export async function start(name, o = {}) {
   b.menus = async () => (await b.probe('menus') || '').split('\n').filter(Boolean).map((l) => ({ kind: l[0], path: l.slice(2) }));
   b.wins = async () => (await b.probe('wins') || '').split('\n').filter(Boolean);
   b.popups = () => p.evaluate(() => k.display.wins.filter((w) => w.visible && w.temp).length);
-  b.geom = async (path) => { const r = await b.probe('geom ' + path); const m = /^geom (-?\d+) (-?\d+) (\d+) (\d+)/.exec(r || ''); return m && { x: +m[1], y: +m[2], w: +m[3], h: +m[4] }; };
+  // "notready": the popup isn't placed on the display yet (P14b), ask again
+  b.geom = async (path) => {
+    for (let t = 0; t < 10; t++) {
+      const r = await b.probe('geom ' + path), m = /^geom (-?\d+) (-?\d+) (\d+) (\d+)/.exec(r || '');
+      if (m) return { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
+      if (!(r || '').startsWith('notready')) return null;
+      b.trace?.push(`geom ${path}: ${r}`); await sleep(300);
+    }
+    return null;
+  };
   // a real mouse click on a menu item (the top-level item must be visible; submenus open by hovering)
   b.clickMenu = async (path) => {
     const parts = path.split('|');
