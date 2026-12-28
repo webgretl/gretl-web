@@ -821,3 +821,38 @@ concrete: file names, commands, error messages, commit hashes.
   gretl's own callback tables, g_idle_add, GDestroyNotify, qsort comparators) are not checked — P13's menu
   test is the safety net.
 - Notes: 1 CI cycle (P3 rules developed locally against the saved facts).
+
+### 2026-12-28 — P8: gnuplot — doing (CI result pending)
+- Source (owner decision 2026-12-28): **gnuplot 6.0.6** release tarball from SourceForge (new download domain,
+  approved; github.com/gnuplot/gnuplot is a stale mirror that stops at 6.0.rc2, Sept 2023). Pinned in
+  vendor/sources.txt + sources.sha256 (sha256 9d39d849…004e; md5 matches SourceForge's listing); GUI_TARBALLS /
+  GUI_LIBS in vendor/VERSIONS.
+- Done (not yet verified by CI):
+  - `scripts/build-gui-deps.sh` b_gnuplot: configure like the port's ac() (--without-x/qt/wx/lua/latex/gd/caca/
+    libcerf/amos, builtin readline, --disable-plugins, --with-cairo; fails unless HAVE_CAIROPDF), then
+    `make -C src -k gnuplot` — the standalone link is ignored; all `am_gnuplot_OBJECTS` must exist and are
+    copied to `$PREFIX/lib/gnuplot/` (cached with the gui-deps prefix).
+  - `scripts/gui-link.sh`: the port's `tools/wasmsym.py gnuplot_` namespaces every symbol gnuplot's objects
+    define; a 4-line python step (wasmsym.Obj) renames only gretl.o's `__main_argc_argv` → `gretlapp_…`;
+    `runtime/gw-progs.c` is the new main(): basename(argv[0]) == "gnuplot" → gnuplot, else gretl (as the
+    port's plugins.py does for GIMP plug-ins). Link adds `cairo-pdf` to pkg-config libs. Root image gets an
+    executable stub `/usr/bin/gnuplot` (for g_spawn's PATH search, P9).
+  - `tests/gui-gnuplot.mjs` (new CI step "gnuplot inside the module (P8)", artifact `t/gui-gnuplot.png`):
+    boots the page, `k.writeFile('/tmp/gw-test.gp')`, `k.run(['/usr/bin/gnuplot', …])`, waits for
+    `k.onExit`, reads `/tmp/gw-test.png` with `k.readFile`, checks PNG signature, 480x320, exit 0.
+- State: run **52204098970** (gui) started 2026-12-28; changing vendor/VERSIONS invalidated the deps2 cache,
+  so its gui-deps job rebuilds parts 1+2 first (deps run 52204098983 runs in parallel). Not finished when the
+  session ended.
+- Next step: check the run:
+  `gh run view 52204098970 --json jobs --jq '.jobs[]|"\(.name): \(.conclusion)"'`, then
+  `gh run view 52204098970 --log-failed | grep -E "error:|FAIL|undefined symbol|missing objects" | head -40`.
+  Likely failure points, in order: (1) gnuplot configure/compile in gui-deps (log: the step prints `FAIL
+  gnuplot` + grep of error: lines; full log $BLD/gnuplot.log is not uploaded — add it to an artifact if
+  needed); incompatible-function-pointer errors in gnuplot's terminal tables would need a patch in
+  patches/deps/? — no: our own `patches/gnuplot/` (new dir, same rules as patches/gretl/);
+  (2) duplicate/undefined symbols at link (e.g. a gnuplot weak symbol not namespaced: wasmsym skips WEAK);
+  (3) checksigs.py (gw_link) reporting mismatches in gnuplot code; (4) the test: gnuplot reading stdin/needing
+  a tty, fonts, or exit not reported. If green: P8 done → P9.
+- Blockers / owner needed: none.
+- Found, not fixed: none new.
+- Notes: 1 CI cycle started. While a deps rebuild runs, later pushes that touch VERSIONS restart it — avoid.

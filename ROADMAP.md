@@ -65,7 +65,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P2 | Signature fixes: other files | The 96 mismatches in the other 24 `gui/` files fixed; gui-callcheck shows 0 mismatched | P1 | done |
 | P3 | Checker rules for unclear cases | gui-callcheck resolves the 454 unclear references (GretlToolItem, add_popup_item, gretl's callback structs, instance types) and lists the new mismatches | P2 | done |
 | P4 | Signature fixes: from P3 | Mismatches found by P3 fixed (~120 expected); gui-callcheck: 0 mismatched, unclear only where documented | P3 | done |
-| P8 | gnuplot | gnuplot with the pngcairo terminal builds against the same cairo/pango and is linked into the module as a program chosen by `argv[0]` | G3 | todo |
+| P8 | gnuplot | gnuplot with the pngcairo terminal builds against the same cairo/pango and is linked into the module as a program chosen by `argv[0]` | G3 | doing |
 | P9 | Plots in the GUI | gretl's GUI shows plots. The async gnuplot path (`g_child_watch_add`) works, or the web build uses the synchronous path | P8 | todo |
 | P10 | Stubs | `foreign` (R/Python/Octave/Stata/Ox/Julia), X-13/TRAMO, LaTeX, printing and mail fail gracefully with a clear message. URLs and manuals open via `window.open`. All recorded in `docs/gaps.md` | G3 | todo |
 | P11 | Clipboard | Text copied in gretl (output tables, model results) reaches the system clipboard | G3 | todo |
