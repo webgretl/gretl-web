@@ -25,6 +25,7 @@ export async function start(name, o = {}) {
   // a real mouse click on a menu item (the top-level item must be visible; submenus open by hovering)
   b.clickMenu = async (path) => {
     const parts = path.split('|');
+    await b.closeTabs(); // in a background tab the display doesn't update (no animation frames): popups get no clicks
     for (let i = 2; i <= parts.length; i++) {
       const g = await b.geom(parts.slice(0, i).join('|'));
       if (!g) return `not shown: ${parts.slice(0, i).join('|')}`;
