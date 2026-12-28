@@ -814,9 +814,8 @@ concrete: file names, commands, error messages, commit hashes.
   `t/callcheck/facts.jsonl.gz` to a dir D (rewrite /home/runner/work/gretl-web/gretl-web/gw → $GW if needed);
   `GW=$TMPDIR/gw python3 scripts/gui-callcheck.py - D`. The checker reads gretl source lines, so the local
   tree must carry the same patches as the facts' build.
-- Next step: P13 (menu test) is next in ROADMAP order after P4 once P8–P12 are considered; per the table the
-  next unblocked chunk is **P8 gnuplot** (or P10 stubs). Owner retest welcome: File › recent files, a function
-  package call dialog, ARMA dialog, regression output alignment.
+- Next step: the next chunk in ROADMAP order, **P8 gnuplot**. Owner retest welcome: File › recent files,
+  a function package call dialog, the ARMA dialog, regression output alignment.
 - Blockers / owner needed: none.
 - Found, not fixed: gui-callcheck covers only G_CALLBACK; function pointers passed without G_CALLBACK (e.g.
   gretl's own callback tables, g_idle_add, GDestroyNotify, qsort comparators) are not checked — P13's menu
