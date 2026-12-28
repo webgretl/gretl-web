@@ -21,9 +21,12 @@ const b = await boot(GW + '/gui-out', 'index.html', { w: 1024, h: 768, log: fals
 await ready(b);
 
 // 1. Help > User's guide
-// (Alt+H only selects "Help" in the menu bar; Down opens its menu, U picks "User's guide")
-await b.page.keyboard.down('Alt'); await b.page.keyboard.press('h'); await b.page.keyboard.up('Alt'); await sleep(800);
-await b.page.keyboard.press('ArrowDown'); await sleep(1000);
+// (from the keyboard, Alt+H and Down only highlight "Help"; its menu opens with a click. In a 1024x768 page the
+// main window's "Help" is at (+517, +61) from its corner (screenshot of run 52225450170).) U picks "User's guide".
+const mw = (await wins(b)).sort((p, q) => q.w * q.h - p.w * p.h)[0];
+console.log('main window: ' + JSON.stringify(mw));
+await b.page.mouse.click(mw.x + 517, mw.y + 61); await sleep(1500);
+await b.page.screenshot({ path: T + '/gui-stubs-menu.png' });
 await b.page.keyboard.press('u');
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }

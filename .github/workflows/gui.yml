@@ -180,7 +180,7 @@ jobs:
             gw/t/gui-gnuplot.png
             gw/t/gui-files-*.png
             gw/t/gui-plot*.png
-            gw/t/gui-stubs.png
+            gw/t/gui-stubs*.png
             gw/t/callcheck/*.txt
             gw/t/callcheck/callbacks.json
             gw/t/callcheck/facts.jsonl.gz
