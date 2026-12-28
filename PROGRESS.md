@@ -872,3 +872,33 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: none.
 - Notes: 2 CI cycles. Changing vendor/VERSIONS invalidates the deps2 cache: the first run rebuilt parts 1+2
   (about 40 min). The served site (gui-site/) was not refreshed with this build: P8 adds nothing visible yet.
+
+### 2026-12-28 — Crash fix: GtkSourceView creation (owner report, no chunk) — done
+- Report (owner, after loading arma.gdt): **Data › Dataset info** and **File › Script files › New script ›
+  Gretl script** crash: "function signature mismatch at g_cclosure_marshal_VOID__PARAM ←
+  g_object_dispatch_properties_changed ← g_object_new ← gtk_source_view_new_with_buffer".
+- Cause: in gtksourceview itself, not gretl. GtkSourceView's init (gtksourceview.c:1364) connects
+  `notify_buffer_cb(GtkSourceView *)` to "notify::buffer"; GObject calls notify handlers with (object, pspec,
+  user_data), and new_with_buffer sets "buffer" during g_object_new → every GtkSourceView trapped (any gretl
+  window with a script editor or source view). gtksourceview is built by us (build-gui-deps.sh), so it has
+  none of the port's signature fixes, and gui-callcheck covers only gretl's gui/.
+- Done: `patches/gui-deps/gtksourceview-4.8.4-callback-signatures.patch` (new dir: our own patches to the GUI
+  libraries we build; patches/deps/ stays for the port's), applied in b_gtksourceview. Scan of every
+  g_signal_connect* in gtksourceview/ against the signal types in GTK's class structs (from gui-callcheck's
+  facts; own signals and 2 false positives checked by hand): 23 references, 19 handlers. The 5 handlers also
+  used with g_signal_handlers_*_by_func (notify_buffer_cb; the search context's insert-text/delete-range
+  before/after handlers, which lacked the trailing buffer argument) get their full parameter list; 14 get
+  static `_cb` wrappers (completion popup: undo/redo/paste-clipboard blockers, focus-out/button-press,
+  notify::buffer, row-activated, size-allocate, toggled; completion info; context engine
+  notify::highlight-syntax; search context notify::style-scheme; style-scheme chooser button "destroy").
+  gui.yml: `patches/gui-deps/**` added to both gui-deps cache keys and to the push paths.
+- State: run **52206834450** green (gtksourceview rebuilt with the patch; wrappers present in app.wasm;
+  callcheck 0/0; main window and gnuplot tests pass). The owner's served site (gui-site/) was refreshed.
+  **Owner retest:** Data › Dataset info; File › Script files › New script › Gretl script.
+- Not covered: a runtime test that opens these windows (P13 menu test); gtksourceview's non-signal callbacks
+  (GDestroyNotify, g_idle/timeout, sort/compare functions) weren't checked; curl/gnuplot weren't either
+  (gnuplot's own function pointers run fine in the P8 test, which exercises only pngcairo).
+- Next step unchanged: **P9**.
+- Notes: 1 CI cycle. The scan script lives only in this session's notes (above); if more gtksourceview traps
+  show up, a proper fix is running gui-callcheck's typescan over gtksourceview's sources (proposed as part of
+  P13 follow-ups).
