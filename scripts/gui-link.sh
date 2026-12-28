@@ -17,9 +17,9 @@ python3 -I "$PORT/tools/mksymtab.py" "$BLD/symtab-gretl.c" "^(gtk|gdk|g|atk|pang
   "$PREFIX"/lib/lib{gtk-3,gdk-3,gio-2.0,gobject-2.0,atk-1.0,pango-1.0,gdk_pixbuf-2.0,gtksourceview-4}.a
 emcc $CFLAGS -c "$BLD/symtab-gretl.c" -o "$BLD/symtab-gretl.o"
 # P8: gnuplot as a second program (runtime/gw-progs.c picks it by argv[0]): its objects (build-gui-deps.sh)
-# get the prefix gnuplot_ on everything they define; gretl's main() becomes gretlapp___main_argc_argv
+# get the prefix p_gnuplot__ (as the port's plug-ins; plain gnuplot_ clashes with libgretl's gnuplot_* names) on everything they define; gretl's main() becomes gretlapp___main_argc_argv
 NS=$BLD/gw-progs; mkdir -p "$NS"
-python3 -I "$PORT/tools/wasmsym.py" gnuplot_ "$NS/gnuplot" "$PREFIX"/lib/gnuplot/*.o > /dev/null
+python3 -I "$PORT/tools/wasmsym.py" p_gnuplot__ "$NS/gnuplot" "$PREFIX"/lib/gnuplot/*.o > /dev/null
 python3 -I - "$B/gui/gretl.o" "$NS/gretl.o" "$PORT/tools" <<'PY'
 import sys; sys.path.insert(0, sys.argv[3]); from wasmsym import Obj
 o = Obj(sys.argv[1]); assert b'__main_argc_argv' in o.defined(), 'gretl.o: no main'
