@@ -42,7 +42,7 @@ ls -l "$G"/app.* | awk '{print $5, $9}'
   gcc -o "$BLD/mkpnglist" "$SRCG/gui/mkpnglist.c"                          # install-icons, with host tools
   (cd "$BLD" && ./mkpnglist "$SRCG/share" && glib-compile-resources --sourcedir="$SRCG/share" --target="$GD/gretl-icons.gresource" gretl-icons.xml)
   cp -r "$PREFIX/share/gtksourceview-4" "$S/usr/share/"
-  cp -r "$PREFIX/etc/fonts" "$S/etc/" 2>/dev/null || true; cp -r "$PREFIX/share/fontconfig" "$S/usr/share/"
+  cp -rL "$PREFIX/etc/fonts" "$S/etc/" 2>/dev/null || true; cp -r "$PREFIX/share/fontconfig" "$S/usr/share/"
   cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
      /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf "$S/usr/share/fonts/"
   glib-compile-schemas --targetdir="$S/usr/share/glib-2.0/schemas" "$PREFIX/share/glib-2.0/schemas"
