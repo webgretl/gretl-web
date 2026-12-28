@@ -856,3 +856,19 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: none.
 - Found, not fixed: none new.
 - Notes: 1 CI cycle started. While a deps rebuild runs, later pushes that touch VERSIONS restart it — avoid.
+
+### 2026-12-28 — P8: gnuplot — done
+- Run 52204098970: gui-deps green (gnuplot 6.0.6 objects built with cairo terminals, no patches needed); link
+  failed in checksigs: `function type mismatch: gnuplot_test_command` — the prefix `gnuplot_` turned gnuplot's
+  `test_command` into libgretl's `gnuplot_test_command`. Fix: prefix **`p_gnuplot__`** (the port's plug-in
+  style); runtime/gw-progs.c calls `p_gnuplot____main_argc_argv`.
+- State: run **52206113312** green: link OK (app.wasm 26.0 MB, was 24.5; root.img 9.6 MB); gui-callcheck 1278/
+  1278, 0 mismatched, 0 unclear; main window test passes; **gnuplot test passes**: `/usr/bin/gnuplot
+  /tmp/gw-test.gp` runs as a Worker on app.wasm, exit 0, pngcairo PNG 480x320 (artifact gui-compile →
+  t/gui-gnuplot.png: sin/cos plot with title, key, DejaVu Sans text — fonts work).
+- Next step: **P9** — gretl's GUI shows plots: gnuplot path in gretl's config (`/usr/bin/gnuplot` stub is in
+  the image), g_spawn of gnuplot via the port's glib patch, and the async `g_child_watch_add` path in
+  gui/gpt_control.c (or the synchronous one); check gretl's plot window.
+- Blockers / owner needed: none.
+- Notes: 2 CI cycles. Changing vendor/VERSIONS invalidates the deps2 cache: the first run rebuilt parts 1+2
+  (about 40 min). The served site (gui-site/) was not refreshed with this build: P8 adds nothing visible yet.
