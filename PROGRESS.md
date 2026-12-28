@@ -966,3 +966,33 @@ concrete: file names, commands, error messages, commit hashes.
   - The script editor has no syntax highlighting (gretl.lang missing; docs/gaps.md, G3).
   - Files gretl writes outside the home folder (e.g. /tmp) are neither listed nor kept — by design.
 - Notes: 1 CI cycle.
+
+### 2026-12-28 — P9: Plots in the GUI — done
+- Approach: the **synchronous path**. gretl's normal plots already call gnuplot synchronously through
+  `gretl_spawn()` → `g_spawn_command_line_sync()`; only that needed a web version (no gretl GUI changes).
+- Done:
+  - `patches/gretl/0012-web-gnuplot-spawn.patch` (`#ifdef __EMSCRIPTEN__`, gretl_utils.c + graphing.c): a weak
+    `gw_spawn_command_line_sync()`; if linked (GUI) it is used instead of glib's, else glib's (engine/console
+    unchanged).
+  - `runtime/gw-spawn.c` (new): parses the command line, allows only `gnuplot`, starts it as a worker with
+    `gw_spawn` and a `gw_pipe`, waits for pipe EOF with `g_poll` (the JSPI-suspending call), reads the exit status
+    from `/tmp/.gw-exit/<pid>` and stdout/stderr from files named in `GW_STDOUT`/`GW_STDERR`.
+  - `runtime/gw-progs.c`: before gnuplot's main, stdout/stderr are reopened on those files (flushed at exit).
+  - `web/gui/page.js`: wraps `kernel.exited` to write the child's exit status to `/tmp/.gw-exit/<pid>`.
+  - `tests/gui-plot.mjs` (CI step "Plot in the GUI (P9)"): uploads a script with `gnuplot y x --output=display`,
+    runs it with Ctrl+R, waits for the output and plot windows; screenshot `t/gui-plot.png`.
+  - docs/gaps.md: new section "GUI: plots (P9)".
+- State: run **52216909050** green (main window, gnuplot, P12 and **P9 tests pass**; screenshot shows gretl's
+  graph window "y versus x (with least squares fit)"). Engine run **52215497513** green, harness has no new
+  differences. The owner's served site (gui-site/) was refreshed.
+- Also verified (P12 follow-up, run 52214978289): File › Exit writes `.gretl2rc` (2,835 bytes); a file a script
+  saves (`store`) is kept; after a reload the uploaded .inp/.csv, the saved .gdt and .gretl2rc are restored.
+- Owner check: load a dataset, View › Graph specified vars or a model's residual plot; in a script use
+  `--output=display`.
+- Next step: **P10**, in ROADMAP order.
+- Blockers / owner needed: none.
+- Found, not fixed:
+  - The asynchronous gnuplot calls (send to gnuplot, `gnuplot_test_command`) can't work without `waitpid` (gaps.md).
+  - My first test assumed a script plot shows a window. It doesn't in native gretl either: scripts run in batch
+    mode. gretl also deletes `~/.gretl/gretltmp.png` after loading it, so tests must check the window, not the file.
+- Notes: 4 CI cycles (1 P12 test fix, 3 P9).

@@ -82,3 +82,16 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   File › Exit; closing the tab skips the exit, so settings changed only in passing (recent files, window
   sizes) may not be kept. Clearing the site's data in the browser, or "Reset" in My files, deletes everything.
 - **Where:** `web/gui/page.js` (keep()), `runtime/gw-app.c` ("open" request).
+
+## GUI: plots (P9)
+- gretl runs external programs through `gretl_spawn()` and `get_gp_version_info()`; under Emscripten
+  `patches/gretl/0012-web-gnuplot-spawn.patch` sends both to `gw_spawn_command_line_sync()`
+  (`runtime/gw-spawn.c`), which runs **only gnuplot** (a worker of the same module, P8). Any other program
+  (LaTeX, R, Octave, Python, Stata, Ox, x13as/tramo, `shell`/`!` commands) fails with "... is not available in the
+  browser version of gretl", as on a native system without it.
+- Not ported: gretl's asynchronous gnuplot calls (`g_spawn_async*` + `g_child_watch_add`): "send to gnuplot"
+  (`real_send_to_gp`, gpt_control.c), opening a plot in an external gnuplot window, `gnuplot_test_command()`
+  (graphing.c). There is no `waitpid` in the runtime, so a child watch never fires. Normal plots, plot editing
+  and saving use the synchronous path and are unaffected.
+- As in native gretl, a plot command in a **script** runs in batch mode and only writes `gpttmpNN.plt`; add
+  `--output=display` to see it. In the console and from the menus plots are shown directly.
