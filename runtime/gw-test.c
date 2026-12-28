@@ -18,7 +18,8 @@
  *                           modal one first, else the newest other window except the main one and <title>
  * geom answers "notready <x> <y> (item <w>x<h>, screen <W>x<H>)" when the item lies outside the display (P13 saw
  * y = 23539107 for Help > User's guide: see docs/gaps.md, menus near the right edge); the caller asks again.
- *   move <x> <y>         -> "moved"; moves gretl's main window (gtk_window_move) (P14b: entry, ok, minibuf, close <title>)
+ *   move <x> <y>         -> "moved"; moves gretl's main window (gtk_window_move)
+ *   menuinfo <path>      -> the preferred widths of a submenu and its items, toggle sizes, images (diagnosis) (P14b: entry, ok, minibuf, close <title>)
  * Labels have their mnemonic underscores removed. Not used by the page itself. */
 #include <stdio.h>
 #include <string.h>
@@ -318,6 +319,35 @@ void gw_test (const char *command)
         }
         g_list_free(wins);
         g_string_printf(out, "closed %d", n);
+    } else if (g_str_has_prefix(command, "menuinfo ")) {
+        /* P14b: sizes the items of a menu ask for (the Help popup got a negative item width) */
+        GtkWidget *mi = find_item(command + 9), *sub = mi != NULL ? gtk_menu_item_get_submenu(GTK_MENU_ITEM(mi)) : NULL;
+
+        if (sub != NULL) {
+            GList *m, *items = items_of(sub);
+            int i = 0, mw, nw;
+
+            gtk_widget_get_preferred_width(sub, &mw, &nw);
+            g_string_printf(out, "menu %s width %d/%d\n", command + 9, mw, nw);
+            for (m = items; m != NULL; m = m->next, i++) {
+                GtkWidget *it = m->data, *img = GTK_IS_IMAGE_MENU_ITEM(it) ? gtk_image_menu_item_get_image(GTK_IMAGE_MENU_ITEM(it)) : NULL;
+                gchar *lab = item_label(it, i);
+                gint tg = 0, iw = -1, inw = -1;
+
+                gtk_menu_item_toggle_size_request(GTK_MENU_ITEM(it), &tg);
+                gtk_widget_get_preferred_width(it, &mw, &nw);
+                if (img != NULL) {
+                    gtk_widget_get_preferred_width(img, &iw, &inw);
+                }
+                g_string_append_printf(out, "%s %s width %d/%d toggle %d image %s %d/%d%s\n", lab, G_OBJECT_TYPE_NAME(it),
+                                        mw, nw, tg, img != NULL ? G_OBJECT_TYPE_NAME(img) : "-", iw, inw,
+                                        img != NULL && gtk_widget_get_visible(img) ? " visible" : "");
+                g_free(lab);
+            }
+            g_list_free(items);
+        } else {
+            g_string_append(out, "notfound");
+        }
     } else if (g_str_has_prefix(command, "move ")) {
         int x = 0, y = 0;
 

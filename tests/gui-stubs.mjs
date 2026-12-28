@@ -54,6 +54,7 @@ await b.probe('close'); await sleep(1000);
 const help = (await b.menus()).filter(i => /^main\|Help\|/.test(i.path));
 const guide = help.find(i => i.kind === 'S' && /guide/i.test(i.path) && !/\|.*\|.*\|/.test(i.path));
 console.log('Help menu: ' + help.map(i => i.path.slice(10)).join(', '));
+for (const m of ['main|Help', 'main|File']) console.log(`menuinfo ${m}:\n` + await b.probe('menuinfo ' + m)); // P14b diagnosis
 if (!guide) await fail(b, "no Help > User's guide item");
 // P14b: the Help popup isn't drawn when the main window sits near the right edge of the display (docs/gaps.md);
 // first where gretl put the window, then (if that fails) with the window moved to the left edge
