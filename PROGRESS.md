@@ -1033,3 +1033,38 @@ concrete: file names, commands, error messages, commit hashes.
   - dbnomics/geoplot add-on manuals still fail (add-on download needs network, G2).
 - Notes: 5 CI cycles (1 engine-script `set -e` fix, 3 attempts at opening the Help menu, 1 test reshuffle).
   The x13 menu items in the GUI are already greyed out (gretl finds no x13as), so no GUI patch was needed there.
+
+### 2026-12-28 — P11: Clipboard — done (+ P10 follow-up on the manuals, asked for by the owner)
+- Done (commit 6758674, plus this log commit):
+  - `runtime/gw-app.c`: wraps GDK's `_gdk_broadway_display_set_selection_owner` (link flag
+    `-Wl,--wrap=...` in `scripts/gui-link.sh`, passed in LOPT because checksigs.py gets gw_link's other args;
+    gw-app.c now compiled with gtk+-3.0 cflags). When CLIPBOARD gets a new owner, an idle reads it back with
+    `gtk_clipboard_request_text` and writes the request `clip\n<text>` (same /tmp/.gw-req mechanism as P10).
+    This catches every copy: gretl's Copy commands (gui/clipboard.c) and GTK's own Ctrl+C/Cut in text views.
+  - `web/gui/page.js`: `clip` → `navigator.clipboard.writeText`; if refused, a toast with a "Copy" button;
+    text starting with `{\rtf` (Copy as RTF) → toast "Download .rtf" (a page can't put RTF on the clipboard).
+    Requests are now split at the first newline only (clip text has newlines). `window.gwCopied` for tests.
+  - Test `tests/gui-clipboard.mjs` (gui CI step "Clipboard (P11)"): script editor, Ctrl+A, Ctrl+C → the page
+    gets the text and Chrome's system clipboard holds it (read back with clipboard-read permission); RTF notice.
+  - P10 follow-up: patch 0015 now has `web_manual_url()` (helpfiles.c): User's Guide, translated Command
+    References, dbnomics/geoplot manuals open as PDF from gretl.sourceforge.net; English Command Reference opens
+    as HTML (`gretl-help/cmdref.html`); the rest are SourceForge download-only → the page shows a notice with a
+    "Download" button instead of a tab (tests/gui-stubs.mjs checks the notice). Details in docs/gaps.md.
+- State: GUI run **52322532226** green, 1 CI cycle: clipboard PASS (copy reaches the system clipboard), stubs
+  PASS. gui-site/ refreshed with this build. Engine run **52322532336** was still running at the end (triggered
+  by the patch change; only gui/helpfiles.c changed, so no engine difference is expected). Check it with
+  `gh run view 52322532336 --json conclusion`.
+- Owner check: in a real browser, copy a model's output (Copy button → plain text, and selected text + Ctrl+C)
+  and paste it into another program; Copy as RTF → .rtf download; Help > User's guide (PDF tab from gretl's
+  website); Help > Keyboard shortcuts (download notice). Firefox/Safari may need the toast's "Copy" button.
+- Next step: confirm engine run 52322532336 is green, then the next ROADMAP chunk after P11.
+- Blockers / owner needed: only the owner check above.
+- Found, not fixed:
+  - Copying a plot as an image doesn't reach the system clipboard (image targets; could use ClipboardItem
+    image/png later). Paste from outside the page into gretl doesn't work (Broadway's convert_selection is
+    disabled in GTK). Both in docs/gaps.md.
+  - The Codespace's sandbox (bubblewrap) can't create namespaces, so Claude Code commands ran unsandboxed.
+- Notes: Broadway keeps the clipboard in-process: GTK answers requests for a local owner synchronously in
+  gtk_selection_convert (gtkselection.c, before the Broadway "disabled" branch), so reading back works.
+  wasm-ld supports `--wrap`; GTK isn't built with LTO. SourceForge manual URLs send `content-disposition:
+  attachment` and no CORS headers; gretl.sourceforge.net/gretl-help/ has no directory listing (files found by HEAD).

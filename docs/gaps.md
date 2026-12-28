@@ -113,7 +113,27 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   system open as a blob (PDF, HTML, PNG, SVG, text); other types (e.g. PostScript) are downloaded. If the browser
   blocks the new tab, a notice offers an "Open" button.
 - **Manuals:** the PDF manuals aren't in the share/ image, and gretl's own download needs sockets (G2), so Help >
-  User's guide etc. open the online copy gretl would download (downloads.sourceforge.net/project/gretl/manual/).
-  Not covered: the dbnomics/geoplot add-on manuals (they come with the add-on download, which fails, G2).
+  manuals open an online copy (patch 0015, `web_manual_url()` in helpfiles.c):
+  - shown in a tab, from gretl's website (gretl.sourceforge.net): User's Guide (`gretl-help/gretl-guide.pdf`,
+    letter size only, also when A4 is preferred), Command Reference as HTML (`gretl-help/cmdref.html`; the PDF
+    isn't on the website), translated Command References (es/gl/it/pt, `gretl-help/gretl-ref-*.pdf`), the
+    dbnomics and geoplot add-on manuals (`dbnomics.pdf`, `geoplot.pdf`, used when the add-on isn't installed).
+  - download only: keyboard shortcuts, Hansl primer, package guide, MPI, SVM, lpsolve, gnuplot manuals. They are
+    only on SourceForge's download service, which sends attachments, opens its own "download starts" page in a
+    browser, and has no CORS headers (the page can't fetch them). The page shows a notice with a Download button
+    (web/gui/page.js) instead of opening a tab. The X-13 manual (docX13AS.pdf) isn't on SourceForge at all (404);
+    its menu item is greyed out anyway.
+  - checked 2026-12-28 with HEAD requests; if gretl's website adds more manuals, extend `web_manual_url()`.
 - Not checked: the GUI's "Programs" preferences tab still lists the external programs' paths; editing them has
   no effect.
+
+## GUI: clipboard (P11)
+- **Copy → system clipboard:** every copy in the GUI (gretl's Copy commands in any format, Ctrl+C/Cut in text views
+  and entries) goes to the system clipboard as plain text (runtime/gw-app.c wraps GDK's
+  `_gdk_broadway_display_set_selection_owner` at link time; web/gui/page.js `navigator.clipboard.writeText`).
+  If the browser refuses (it wants a recent click or key press, e.g. Safari), a notice offers a Copy button.
+- **RTF** ("Copy as RTF" for Word): a web page can only put plain text, HTML or PNG on the clipboard, so the RTF
+  is offered as a file (`gretl-copy.rtf`), which Word opens.
+- **Not done:** copying a plot as an image (gretl offers SVG/EMF/EPS/PDF/PNG targets; nothing reaches the system
+  clipboard; save the plot as a file instead). Pasting from the system clipboard into gretl (Ctrl+V of text
+  copied outside the page): GTK's Broadway can't ask the page for it; paste works only for text copied in gretl.
