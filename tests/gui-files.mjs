@@ -22,7 +22,8 @@ const has = (b, p) => b.page.evaluate((p) => { const d = k.readFile(p); return d
 const waitFile = async (b, p, s = 30) => { for (let t = 0; t < s * 2; t++) { const n = await has(b, p); if (n) return n; await sleep(500); } return 0; };
 // click into the largest window (gretl's main window, or the newest big one) so keys go there
 const focusWin = async (b, newest) => { const w = await b.page.evaluate((newest) => { const l = k.display.wins.filter(w => w.visible && w.w >= 300 && w.h >= 200);
-  return newest ? l[l.length - 1] : l.sort((a, c) => c.w * c.h - a.w * a.h)[0]; }, newest);
+  const w = newest ? l[l.length - 1] : l.sort((a, c) => c.w * c.h - a.w * a.h)[0]; return w && { x: w.x, y: w.y, w: w.w, h: w.h }; }, newest);
+  if (!w) await fail(b, 'no window to focus');
   await b.page.mouse.click(w.x + w.w / 2, w.y + Math.min(w.h - 20, 150)); await sleep(300); };
 const key = async (b, k1) => { await b.page.keyboard.down('Control'); await b.page.keyboard.press(k1); await b.page.keyboard.up('Control'); };
 fs.writeFileSync(CSV, 'x,y\n1,2\n2,3\n3,5\n4,4\n5,7\n');
