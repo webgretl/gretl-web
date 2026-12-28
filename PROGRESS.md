@@ -848,8 +848,8 @@ concrete: file names, commands, error messages, commit hashes.
   `gh run view 52204098970 --log-failed | grep -E "error:|FAIL|undefined symbol|missing objects" | head -40`.
   Likely failure points, in order: (1) gnuplot configure/compile in gui-deps (log: the step prints `FAIL
   gnuplot` + grep of error: lines; full log $BLD/gnuplot.log is not uploaded — add it to an artifact if
-  needed); incompatible-function-pointer errors in gnuplot's terminal tables would need a patch in
-  patches/deps/? — no: our own `patches/gnuplot/` (new dir, same rules as patches/gretl/);
+  needed); incompatible-function-pointer errors in gnuplot's terminal tables would need a patch in a new
+  `patches/gnuplot/` (same rules as patches/gretl/; patches/deps/ is only for the port's own patches);
   (2) duplicate/undefined symbols at link (e.g. a gnuplot weak symbol not namespaced: wasmsym skips WEAK);
   (3) checksigs.py (gw_link) reporting mismatches in gnuplot code; (4) the test: gnuplot reading stdin/needing
   a tty, fonts, or exit not reported. If green: P8 done → P9.
