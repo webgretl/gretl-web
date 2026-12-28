@@ -136,13 +136,18 @@ jobs:
       - name: gretl main window in Chrome
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-window.mjs 2>&1 | tee gw/gui-window.out; exit ${PIPESTATUS[0]}
+      - name: gnuplot inside the module (P8)
+        if: always()
+        timeout-minutes: 10
+        run: gw/node25/node_modules/node/bin/node tests/gui-gnuplot.mjs 2>&1 | tee gw/gui-gnuplot.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
           { echo "### gui/ compile"; echo '```'; tail -30 gw/gui-build.out 2>/dev/null || true; echo '```'
             echo "### link + stage"; echo '```'; tail -40 gw/gui-link.out 2>/dev/null || true; echo '```'
             echo "### G_CALLBACK check"; echo '```'; cat gw/gui-callcheck.out 2>/dev/null || true; echo '```'
-            echo "### window in Chrome"; echo '```'; tail -40 gw/gui-window.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### window in Chrome"; echo '```'; tail -40 gw/gui-window.out 2>/dev/null || true; echo '```'
+            echo "### gnuplot"; echo '```'; tail -30 gw/gui-gnuplot.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -155,6 +160,7 @@ jobs:
             gw/build/gretl/gui-errors.txt
             gw/t/gui-*.log
             gw/t/gui-window*.png
+            gw/t/gui-gnuplot.png
             gw/t/callcheck/*.txt
             gw/t/callcheck/callbacks.json
             gw/t/callcheck/facts.jsonl.gz

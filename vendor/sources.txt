@@ -4,3 +4,4 @@ https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 https://www.mpfr.org/mpfr-4.2.2/mpfr-4.2.2.tar.xz
 https://download.gnome.org/sources/gtksourceview/4.8/gtksourceview-4.8.4.tar.xz
 https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.xz
+https://downloads.sourceforge.net/project/gnuplot/gnuplot/6.0.6/gnuplot-6.0.6.tar.gz

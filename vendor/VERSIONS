@@ -35,5 +35,7 @@ NUMERIC_TARBALLS="OpenBLAS-0.3.34.tar.gz fftw-3.3.11.tar.gz gmp-6.3.0.tar.xz mpf
 NUMERIC_LIBS="openblas fftw gmp mpfr"
 # GUI libraries (G1). Not in the GIMP port: URLs in vendor/sources.txt, sums in vendor/sources.sha256,
 # recipes in scripts/build-gui-deps.sh. gretl's configure prefers gtksourceview-4 with GTK 3.
-GUI_TARBALLS="gtksourceview-4.8.4.tar.xz curl-8.24.0.tar.xz"
-GUI_LIBS="gtksourceview curl"   # curl: gretl's GUI requires libcurl (configure refuses --disable-www with the GUI), G2
+GUI_TARBALLS="gtksourceview-4.8.4.tar.xz curl-8.24.0.tar.xz gnuplot-6.0.6.tar.gz"
+GUI_LIBS="gtksourceview curl gnuplot"   # curl: gretl's GUI requires libcurl (configure refuses --disable-www with the GUI), G2
+# gnuplot 6.0.6 (P8, released 2026-10-26): from SourceForge (owner-approved new domain, 2026-12-28; the GitHub
+# mirror stops at 6.0.rc2). md5 adf82e6e2a28ec02d1bc3cb27702e361 matches SourceForge's listing.

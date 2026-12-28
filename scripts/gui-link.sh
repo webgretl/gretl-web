@@ -16,9 +16,20 @@ objs=$(make -s -C "$B/gui" --eval='print-objs: ; @echo $(OBJS) $(HACK_OBJ)' prin
 python3 -I "$PORT/tools/mksymtab.py" "$BLD/symtab-gretl.c" "^(gtk|gdk|g|atk|pango)_.*_get_type$" \
   "$PREFIX"/lib/lib{gtk-3,gdk-3,gio-2.0,gobject-2.0,atk-1.0,pango-1.0,gdk_pixbuf-2.0,gtksourceview-4}.a
 emcc $CFLAGS -c "$BLD/symtab-gretl.c" -o "$BLD/symtab-gretl.o"
-L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
+# P8: gnuplot as a second program (runtime/gw-progs.c picks it by argv[0]): its objects (build-gui-deps.sh)
+# get the prefix gnuplot_ on everything they define; gretl's main() becomes gretlapp___main_argc_argv
+NS=$BLD/gw-progs; mkdir -p "$NS"
+python3 -I "$PORT/tools/wasmsym.py" gnuplot_ "$NS/gnuplot" "$PREFIX"/lib/gnuplot/*.o > /dev/null
+python3 -I - "$B/gui/gretl.o" "$NS/gretl.o" "$PORT/tools" <<'PY'
+import sys; sys.path.insert(0, sys.argv[3]); from wasmsym import Obj
+o = Obj(sys.argv[1]); assert b'__main_argc_argv' in o.defined(), 'gretl.o: no main'
+o.rename({b'__main_argc_argv'}, b'gretlapp_'); o.write(sys.argv[2])
+PY
+objs=$(echo "$objs" | sed "s|^$B/gui/gretl\.o\$|$NS/gretl.o|")
+emcc $CFLAGS -c "$ROOT/runtime/gw-progs.c" -o "$NS/gw-progs.o"
+L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 cairo-pdf libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
 s=$(date +%s)
-GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" $objs "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
+GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" "$NS/gw-progs.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi \
   > "$T/gui-link.log" 2>&1 || link_failed=1
 echo "link took $(( $(date +%s)-s ))s"
@@ -45,6 +56,7 @@ ls -l "$G"/app.* | awk '{print $5, $9}'
   cp -rL "$PREFIX/etc/fonts" "$S/etc/" 2>/dev/null || true; cp -r "$PREFIX/share/fontconfig" "$S/usr/share/"
   cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
      /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf "$S/usr/share/fonts/"
+  printf '#!/bin/sh\n# gnuplot is linked into app.wasm (runtime/gw-progs.c)\n' > "$S/usr/bin/gnuplot"; chmod +x "$S/usr/bin/gnuplot"
   glib-compile-schemas --targetdir="$S/usr/share/glib-2.0/schemas" "$PREFIX/share/glib-2.0/schemas"
   python3 "$PORT/tools/mkimage.py" "$S" "$G/root.img"
 } > "$T/gui-stage.log" 2>&1 || { tail -20 "$T/gui-stage.log"; echo "FAIL: staging"; exit 1; }

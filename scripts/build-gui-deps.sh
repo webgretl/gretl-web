@@ -18,6 +18,23 @@ b_curl(){ cm curl-8.24.0 -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_
   -DCURL_ENABLE_SSL=OFF -DCURL_USE_LIBPSL=OFF -DUSE_LIBIDN2=OFF -DCURL_USE_LIBSSH2=OFF -DUSE_NGHTTP2=OFF \
   -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DCURL_ZLIB=ON -DENABLE_THREADED_RESOLVER=OFF -DENABLE_UNIX_SOCKETS=OFF \
   -DCURL_USE_GSSAPI=OFF -DZLIB_LIBRARY=$PREFIX/lib/libz.a -DZLIB_INCLUDE_DIR=$PREFIX/include; }
+# gnuplot (P8): only its objects are kept ($PREFIX/lib/gnuplot/*.o); scripts/gui-link.sh namespaces them and
+# links them into gretl's module as the program "gnuplot" (chosen by argv[0], like the port's GIMP plug-ins).
+# Terminals: the cairo ones (pngcairo, pdfcairo) against the port's cairo/pango, plus gnuplot's built-in
+# text/svg terminals. No X11/Qt/wx/Lua/gd/libcerf, built-in readline, no plugins (dlopen).
+b_gnuplot(){ local n=gnuplot-6.0.6; fresh $n; mkdir -p $BLD/$n
+  ( cd $BLD/$n; export CC=$PORT/bin/gw-emcc CXX=$PORT/bin/gw-em++ AR=emar RANLIB=emranlib NM=emnm STRIP=true PKG_CONFIG=pkg-config GW_LINK=
+    $SRC/$n/configure --host=wasm32-unknown-emscripten --prefix=$PREFIX --without-x --disable-x11-mbfonts \
+      --disable-x11-external --disable-wxwidgets --with-qt=no --without-lua --without-latex --without-gd \
+      --without-caca --without-libcerf --without-amos --with-readline=builtin --disable-plugins --with-cairo
+    grep -q '^#define HAVE_CAIROPDF 1' config.h || { echo "cairo terminals not configured"; exit 1; }
+    make -C src -j$J -k gnuplot || true     # the standalone link isn't needed (and has no runtime): objects only
+    objs=$(make -s -C src --eval='print-objs: ; @echo $(am_gnuplot_OBJECTS)' print-objs)
+    missing=$(cd src && for o in $objs; do [ -f "$o" ] || echo "$o"; done)
+    [ -z "$missing" ] || { echo "missing objects: $missing"; grep -n "error:" src/*.log 2>/dev/null | head; exit 1; }
+    rm -rf $PREFIX/lib/gnuplot; mkdir -p $PREFIX/lib/gnuplot
+    (cd src && cp $objs $PREFIX/lib/gnuplot/)
+    echo "gnuplot: $(ls $PREFIX/lib/gnuplot | wc -l) objects" ); }
 for l in "$@"; do
   s=$(date +%s)
   ( set -e; b_$l ) > $BLD/$l.log 2>&1 & if wait $!; then echo "OK   $l $(( $(date +%s)-s ))s"; continue; fi
