@@ -21,7 +21,9 @@ const b = await boot(GW + '/gui-out', 'index.html', { w: 1024, h: 768, log: fals
 await ready(b);
 
 // 1. Help > User's guide
+// (Alt+H only selects "Help" in the menu bar; Down opens its menu, U picks "User's guide")
 await b.page.keyboard.down('Alt'); await b.page.keyboard.press('h'); await b.page.keyboard.up('Alt'); await sleep(800);
+await b.page.keyboard.press('ArrowDown'); await sleep(1000);
 await b.page.keyboard.press('u');
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }

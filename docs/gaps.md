@@ -95,3 +95,25 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   and saving use the synchronous path and are unaffected.
 - As in native gretl, a plot command in a **script** runs in batch mode and only writes `gpttmpNN.plt`; add
   `--output=display` to see it. In the console and from the menus plots are shown directly.
+
+## External programs, printing, mail, links (P10)
+- **Not available, with a clear message** (no fork/exec, printer or mail server in a browser):
+  - `foreign` blocks (R, Python, Octave, Stata, Ox, Julia) and `mpi` blocks: an error, "... can't be run in the
+    browser version of gretl"; the block is discarded (patch 0013, `foreign_execute()`, `execute_R_buffer()`).
+    `foreign --io-funcs` (only writes a file) still works.
+  - X-13ARIMA and TRAMO/SEATS (`arima --x-13arima`, the x13a/tramo functions): same kind of error (patch 0013,
+    the spawn helpers in plugin/arma_x12.c and plugin/tramo-x12a.c). In the GUI their menu items are greyed out
+    already, because gretl doesn't find the programs.
+  - GUI (patch 0014), a message box: running a script in another language from an editor window, Tools > Start
+    GNU R, LaTeX typesetting (saving .tex files works), printing (text and script windows), sending a file by mail.
+  - Anything else gretl would start as a program (calculator, a folder in the file manager, a second gretl):
+    "... isn't available in the browser version of gretl" (patch 0015).
+- **Opens in a browser tab** (patch 0015 + `gw_open()` in runtime/gw-app.c + web/gui/page.js): everything gretl
+  hands to a web browser, PDF viewer or xdg-open. http(s) links open as they are; files from gretl's virtual file
+  system open as a blob (PDF, HTML, PNG, SVG, text); other types (e.g. PostScript) are downloaded. If the browser
+  blocks the new tab, a notice offers an "Open" button.
+- **Manuals:** the PDF manuals aren't in the share/ image, and gretl's own download needs sockets (G2), so Help >
+  User's guide etc. open the online copy gretl would download (downloads.sourceforge.net/project/gretl/manual/).
+  Not covered: the dbnomics/geoplot add-on manuals (they come with the add-on download, which fails, G2).
+- Not checked: the GUI's "Programs" preferences tab still lists the external programs' paths; editing them has
+  no effect.

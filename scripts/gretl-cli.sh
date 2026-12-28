@@ -43,8 +43,8 @@ python3 -I "$ROOT/tests/compare-model.py" "$T/ols-native.out" "$T/ols-wasm.out"
 export GRETL_HOME=$GW/gretl/share/
 for t in foreign x13; do
   sed "s|DATADIR|$GW/gretl/share|" "$ROOT/tests/p10-$t.inp" > "$T/p10-$t.inp"
-  ( cd "$T" && timeout 120 "$NODE25" "$O/gretlcli.js" -b "p10-$t.inp" ) > "$T/p10-$t.out" 2>&1
-  echo "--- p10-$t (exit $?):"; tail -8 "$T/p10-$t.out"
+  rc=0; ( cd "$T" && timeout 120 "$NODE25" "$O/gretlcli.js" -b "p10-$t.inp" ) > "$T/p10-$t.out" 2>&1 || rc=$?   # an error is expected
+  echo "--- p10-$t (exit $rc):"; tail -8 "$T/p10-$t.out"
   grep -q "in the browser version of gretl" "$T/p10-$t.out" || { echo "FAIL: p10-$t: no clear message"; exit 1; }
   grep -q "Failed to fork" "$T/p10-$t.out" && { echo "FAIL: p10-$t: Failed to fork"; exit 1; }
 done
