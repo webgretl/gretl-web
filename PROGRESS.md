@@ -1173,3 +1173,41 @@ concrete: file names, commands, error messages, commit hashes.
 - Found, not fixed: the Codespace's bubblewrap sandbox still can't create namespaces (commands ran unsandboxed).
 - Notes: 1 CI cycle. The GUI run took ~18 min last time but ~10 min now (caches warm). Menu-test results:
   `gh run download <id> -R webgretl/gretl-web -p 'gui-menus-*'`, then grep `^WARN|^CRASH|^HANG|^SUMMARY`.
+
+### 2026-12-28 — P14b: Menu test, part 2 — stopped (CI run still going at the 10-minute limit)
+- Done:
+  - Probe (runtime/gw-test.c): `minibuf` (gretl's Alt-x command entry, minibuf_callback()), `entry <text>`
+    (fallback for typing), `ok [<keep>]` (clicks the OK button — stock gtk-ok or "OK" — of a modal dialog, else the
+    newest window except main/<keep>), `close <keep>`, `move <x> <y>` (main window); `geom` answers
+    "notready <x> <y> (item WxH, screen WxH)" when the item lies off the display.
+  - tests/gui-menus.mjs: phase "model" — OLS (`ols QNC const PRICE INCOME`) typed into the command entry opens
+    "gretl: model 1", then every clickable item of its menus (File > Close skipped; window reopened if it goes);
+    in phases "data" and "model" each dialog an item opens gets OK pressed with its defaults. Result lines gain
+    `|OK in <window> => <windows then>`; results are named `main|…` / `model|…`.
+  - Run **52395511715**: **327 items (64 nodata, 202 data, 61 model), 139 OK presses, 0 WARN, 0 crashes, 0 hangs**;
+    the model window opened through real typing in all shards. (Only gui-stubs failed: see below.)
+  - tests/gui-stubs.mjs part 3 now requires real clicks. That exposed a **real bug**: the Help popup isn't drawn
+    (screenshot in run 52397156389's gui-compile artifact, t/gui-stubs-menu-click.png): items 1 px wide, ~5.2M px
+    high, popup origin (-6,-5). Suspected: GDK popup placement in the port's broadway backend when the menu
+    doesn't fit to the right (Help sits at x≈700 of a 1024-wide display; File at the left works). docs/gaps.md.
+    The stubs test now tries as placed, then with the main window moved to the left edge (probe `move 0 40`).
+  - scripts/ci-setup.sh: apt-get install with a 300 s timeout and one retry (Set up hung 10 min in run
+    52398922186, the second time after 52371557703).
+  - .devcontainer: libgtk-3-dev, for `gcc -fsyntax-only $(pkg-config --cflags gtk+-3.0) runtime/gw-test.c`.
+- State: run **52400771724** (cycle 4 of 6; cycle 3 lost to the Set up hang) was still in gui-compile when the
+  session stopped. Check: `gh run view 52400771724 -R webgretl/gretl-web --log | grep -E "real clicks|User's guide opens|FAIL"`
+  and the menus artifacts (`gh run download 52400771724 -R webgretl/gretl-web -p 'gui-menus-*'`, grep `^SUMMARY|^WARN|^CRASH|^HANG`).
+- Next step: read that run.
+  - Help works after `move` → the right-edge theory holds: confirm in docs/gaps.md, look for the cause in the
+    port's GDK broadway move_to_rect (vendor sources; GIMP port has the same GTK), and fix as a patch in
+    patches/gui-deps/ or record it for the owner to report. Until fixed, consider opening gretl's main window at the
+    left.
+  - Help fails in both positions → not the edge; compare the Help menu with File (stock icons? item count?) using
+    the "notready … (item WxH, screen WxH)" line in the clicks trace.
+  Then mark P14b done (menu test part is done; only the Help popup / geom item remains).
+- Blockers / owner needed: none yet; a GDK patch would be an inherited-dependency patch (owner may want it
+  reported to the GIMP port — that's an outside message, needs the go-ahead).
+- Found, not fixed: the Help popup bug above (user-visible: Help menu can't be opened by clicking when the window
+  is near the right of the browser).
+- Notes: owner lifted the one-chunk rule for P14b (same session as P14). The probe's `ok` clicks only one OK per
+  item; dialogs that open a second dialog are then closed by `close`.

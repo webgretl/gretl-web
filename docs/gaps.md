@@ -146,3 +146,14 @@ Each entry: what differs, why, where it is set, and how it could be closed.
 - **Not done:** copying a plot as an image (gretl offers SVG/EMF/EPS/PDF/PNG targets; nothing reaches the system
   clipboard; save the plot as a file instead). Pasting from the system clipboard into gretl (Ctrl+V of text
   copied outside the page): GTK's Broadway can't ask the page for it; paste works only for text copied in gretl.
+
+## GUI: Help popup not drawn near the right edge of the display (P14b, cause not yet confirmed)
+- **Differs:** in the stubs test (main window at x 187–837 of a 1024×768 display) a real click on Help highlights
+  "Help" but no popup is drawn; the probe sees its items 1 px wide and ~5.2 million px high (run 52397156389,
+  screenshot gui-stubs-menu-click.png). File, at the left, opens normally (gui-picker.mjs).
+- **Suspected why:** GDK's popup placement (move_to_rect with slide/resize) in the port's broadway backend when
+  a menu doesn't fit to the right. Not gretl code. Under test: tests/gui-stubs.mjs retries with the main window
+  moved to the left edge (probe `move`).
+- **Closing it:** if confirmed, a fix in the port's GDK (patches/gui-deps/, reported to the GIMP port), or
+  placing the main window at the left until then.
+
