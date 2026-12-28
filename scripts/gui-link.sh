@@ -28,9 +28,13 @@ PY
 objs=$(echo "$objs" | sed "s|^$B/gui/gretl\.o\$|$NS/gretl.o|")
 emcc $CFLAGS -c "$ROOT/runtime/gw-progs.c" -o "$NS/gw-progs.o"
 L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 cairo-pdf libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
+# gtksourceview registers its GResource (gtksourcecompletion.ui) only from a constructor in
+# gtksourceview-gresources.o, which nothing references: a static link drops it ("resource ... does not
+# exist" when the completion is created). -u pulls the object in; its constructor then runs at start-up.
+KEEP="-Wl,--undefined=gtksourceview_gresources_get_resource"
 s=$(date +%s)
 GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" "$NS/gw-progs.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
-  "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi \
+  "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi $KEEP \
   > "$T/gui-link.log" 2>&1 || link_failed=1
 echo "link took $(( $(date +%s)-s ))s"
 if [ -n "$link_failed" ]; then
@@ -38,6 +42,10 @@ if [ -n "$link_failed" ]; then
   grep -iE 'mismatch|error' "$T/gui-link.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link.log"; echo "FAIL: link"; exit 1
 fi
 ls -l "$G"/app.* | awk '{print $5, $9}'
+# resources registered only by constructors must be in the module (names kept by --profiling-funcs)
+for f in gtksourceview_gresources_get_resource; do
+  grep -aq "$f" "$G/app.wasm" || { echo "FAIL: $f not linked (GResource would be missing)"; exit 1; }
+done
 
 # --- root image (layout as the port's build-test.sh, plus gretl's tree under /gretl = its --prefix)
 { rm -rf "$S"; mkdir -p "$S"/{usr/share/fonts,etc,home/user/.config,tmp,usr/share/glib-2.0/schemas,usr/share/icons,usr/bin}
