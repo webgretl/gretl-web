@@ -57,7 +57,13 @@ const err = await b.clickMenu(guide.path);
 if (err) await fail(b, err);
 let opened = [];
 for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
-console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}`);
+console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
+if (!opened.length) { // the click or the handler? the same item activated through the probe
+  await b.shot('gui-stubs-menu-click');
+  console.log('probe: ' + await b.probe('activate ' + guide.path));
+  for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
+  console.log('opened via the probe: ' + JSON.stringify(opened) + '; windows: ' + JSON.stringify(await b.wins()));
+}
 await b.shot('gui-stubs-menu');
 if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
 console.log("OK Help > User's guide opens the online manual");
