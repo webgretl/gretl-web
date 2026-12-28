@@ -27,7 +27,7 @@ o.rename({b'__main_argc_argv'}, b'gretlapp_'); o.write(sys.argv[2])
 PY
 objs=$(echo "$objs" | sed "s|^$B/gui/gretl\.o\$|$NS/gretl.o|")
 emcc $CFLAGS -c "$ROOT/runtime/gw-progs.c" -o "$NS/gw-progs.o"
-emcc $CFLAGS $(pkg-config --cflags glib-2.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-app.c" -o "$NS/gw-app.o"   # P12: page requests
+emcc $CFLAGS $(pkg-config --cflags gtk+-3.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-app.c" -o "$NS/gw-app.o"   # P12: page requests, P11: clipboard
 emcc $CFLAGS -I"$RT" $(pkg-config --cflags glib-2.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-spawn.c" -o "$NS/gw-spawn.o"   # P9: running gnuplot
 L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 cairo-pdf libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
 # gtksourceview registers its GResource (gtksourcecompletion.ui) only from a constructor in its
@@ -41,7 +41,9 @@ mem=$(emar t "$GA" | grep -i 'gresource' || true)
 echo "gtksourceview resource object: $mem ($(emnm "$GRES/$mem" | grep -v ' U ' | awk '{print $NF}' | tr '\n' ' '))"
 KEEP="$GRES/$mem"
 s=$(date +%s)
-GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" "$NS/gw-progs.o" "$NS/gw-app.o" "$NS/gw-spawn.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
+# P11: runtime/gw-app.c sees every clipboard copy through this wrap (in LOPT: checksigs.py gets gw_link's other arguments)
+WRAP=-Wl,--wrap=_gdk_broadway_display_set_selection_owner
+GW_MEM=128MB LOPT="-O1 --profiling-funcs $WRAP" gw_link "$G/app.js" "$NS/gw-progs.o" "$NS/gw-app.o" "$NS/gw-spawn.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi $KEEP \
   > "$T/gui-link.log" 2>&1 || link_failed=1
 echo "link took $(( $(date +%s)-s ))s"

@@ -41,7 +41,13 @@ await b.page.evaluate(() => k.writeFile('/tmp/.gw-req/test-1', new TextEncoder()
 await sleep(500);
 if (!(await b.page.evaluate(() => window.gwOpened.includes('url https://gretl.sourceforge.net/') && !k.readFile('/tmp/.gw-req/test-1'))))
   await fail(b, 'the page did not handle a request file');
-await b.page.evaluate(() => { window.gwOpened.length = 0; });
+// a manual that SourceForge only offers as a download: a notice with a Download button, no tab yet
+await b.page.evaluate(() => k.writeFile('/tmp/.gw-req/test-2', new TextEncoder().encode('url\nhttps://downloads.sourceforge.net/project/gretl/manual/gretl-keys.pdf')));
+await sleep(500);
+const note = await b.page.evaluate(() => { const t = document.getElementById('toast'); return t.hidden ? '' : t.textContent; });
+if (!/gretl-keys\.pdf can't be shown.*download/s.test(note)) await fail(b, `no download notice for a SourceForge manual: "${note}"`);
+console.log('download notice: ' + note.slice(0, 80) + '...');
+await b.page.evaluate(() => { window.gwOpened.length = 0; document.getElementById('toast').hidden = true; });
 
 // 3. Help > User's guide
 // (from the keyboard, Alt+H and Down only highlight "Help"; its menu opens with a click. In a 1024x768 page the

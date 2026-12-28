@@ -205,11 +205,39 @@
     if (w) w.opener = null; else toast(`gretl wants to open ${name}`, 'Open', () => { const v = window.open(href, '_blank'); if (v) v.opener = null; });
   };
   window.gwOpened = []; // for the tests
+  // ---- P11: text copied in gretl (any copy: gretl's Copy commands, Ctrl+C in a text view) arrives as a request
+  // "clip\n<text>" (runtime/gw-app.c) and goes to the system clipboard. Browsers allow that only shortly after a
+  // click or key press; if it is refused, a notice offers a button (a fresh click). RTF ("Copy as RTF" for
+  // Word) can't be put on the clipboard by a web page, so it is offered as an .rtf file, which Word opens.
+  window.gwCopied = []; // for the tests
+  const toClipboard = (text) => {
+    window.gwCopied.push(text);
+    if (/^\{\\rtf/.test(text)) {
+      toast('Copied as RTF: a web page can\'t put RTF on the clipboard. Download it as a file and open it in Word.', 'Download .rtf', () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/rtf' })); a.download = 'gretl-copy.rtf'; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      });
+      return;
+    }
+    const lines = text.split('\n').length, what = lines > 1 ? `${lines} lines` : `${text.length} characters`;
+    const write = () => navigator.clipboard.writeText(text);
+    (navigator.clipboard ? write() : Promise.reject(new Error('no Clipboard API'))).then(
+      () => { window.gwCopied.ok = (window.gwCopied.ok || 0) + 1; },
+      () => toast(`Copied in gretl (${what}). Your browser needs a click to put it on the clipboard.`, 'Copy',
+        () => write().catch((e) => toast('The browser refused the clipboard: ' + e.message))));
+  };
   const pageRequest = (o) => {
     kernel.fsOp(null, { k: 'fs', op: 'unlink', path: o.path });
-    const [what, arg = ''] = new TextDecoder().decode(o.d).split('\n');
+    const req = new TextDecoder().decode(o.d), nl = req.indexOf('\n');
+    const what = nl < 0 ? req : req.slice(0, nl), arg = nl < 0 ? '' : req.slice(nl + 1);
+    if (what === 'clip') { toClipboard(arg); return; }
     window.gwOpened.push(what + ' ' + arg);
-    if (what === 'url' && /^https?:\/\//.test(arg)) tab(arg, arg);
+    const dl = /^https:\/\/downloads\.sourceforge\.net\/project\/gretl\/manual\/([^/?]+)$/.exec(arg);
+    if (what === 'url' && dl) { // a manual that is only offered as a download (helpfiles.c web_manual_url())
+      toast(`The manual ${dl[1]} can't be shown in the browser: SourceForge only offers it as a download. `
+        + 'Its download page opens in a new tab; then open the PDF from your browser\'s downloads.', 'Download', () => tab(arg, dl[1]));
+    } else if (what === 'url' && /^https?:\/\//.test(arg)) tab(arg, arg);
     else if (what === 'file') {
       const d = kernel.readFile(arg), name = arg.split('/').pop(), type = types[name.split('.').pop().toLowerCase()];
       if (!d) toast(`${name} can't be opened: it isn't in gretl's files`);

@@ -11,8 +11,11 @@ Fix: under __EMSCRIPTEN__,
    asks the page to open an http(s) URL in a new tab, or a file of the virtual file system as a
    blob in a new tab. Anything else (the calculator, a folder, a new gretl instance) gets a
    message box.
- - find_or_download_pdf() (helpfiles.c), if the manual isn't installed, returns the online URL
-   that gretl would download it from, so it opens in a browser tab.
+ - find_or_download_pdf() (helpfiles.c), if the manual isn't installed, returns an online URL.
+   gretl's website serves the User's Guide, the translated Command References and the dbnomics
+   and geoplot add-on manuals as PDF (the browser shows them in a tab), and the Command Reference
+   as HTML (gretl-help/cmdref.html). The other manuals are only on SourceForge's download service
+   (where gretl downloads them from), which sends them as attachments: the browser saves them.
 Other platforms are unchanged. Generated against gretl 2118d7a.
 
 diff --git a/gui/base_utils.c b/gui/base_utils.c
@@ -42,17 +45,72 @@ index 366cbc7..50b9f96 100644
      if (!strcmp(progvar, "calculator")) {
  	prog = calculator;
 diff --git a/gui/helpfiles.c b/gui/helpfiles.c
-index 8316e09..eeea34e 100644
+index 8316e09..6136550 100644
 --- a/gui/helpfiles.c
 +++ b/gui/helpfiles.c
-@@ -2560,6 +2560,14 @@ static int find_or_download_pdf (int code, int pref, char *fullpath)
+@@ -2414,6 +2414,40 @@ static const char *show_translation (int code)
+    [2 = Translation, if available]
+ */
+ 
++#ifdef __EMSCRIPTEN__
++
++/* gretl-web: the online copy of manual @fname. gretl's website
++   serves some manuals (or an HTML edition) that the browser can
++   show in a tab; the others are only on SourceForge's download
++   service, where gretl downloads them from, which the browser
++   can only save as a file.
++*/
++
++static void web_manual_url (char *url, const char *fname)
++{
++    const char *site = "https://gretl.sourceforge.net/";
++
++    if (!strncmp(fname, "gretl-guide", 11)) {
++	/* letter size only */
++	sprintf(url, "%sgretl-help/gretl-guide.pdf", site);
++    } else if (!strcmp(fname, "gretl-ref.pdf") ||
++	       !strcmp(fname, "gretl-ref-a4.pdf")) {
++	/* the HTML edition */
++	sprintf(url, "%sgretl-help/cmdref.html", site);
++    } else if (!strncmp(fname, "gretl-ref-", 10)) {
++	/* translations */
++	sprintf(url, "%sgretl-help/%s", site, fname);
++    } else if (!strcmp(fname, "dbnomics.pdf") ||
++	       !strcmp(fname, "geoplot.pdf")) {
++	sprintf(url, "%s%s", site, fname);
++    } else {
++	sprintf(url, "https://downloads.sourceforge.net/project/gretl/manual/%s",
++		fname);
++    }
++}
++
++#endif
++
+ static int find_or_download_pdf (int code, int pref, char *fullpath)
+ {
+     const char *guide_files[] = {
+@@ -2515,6 +2549,13 @@ static int find_or_download_pdf (int code, int pref, char *fullpath)
+     if (is_addon_doc(code)) {
+ 	DLCode dlc = DL_SUCCESS;
+ 
++#ifdef __EMSCRIPTEN__
++	if (gotpath == NULL) {
++	    /* add-ons can't be downloaded: the browser opens the online copy */
++	    web_manual_url(fullpath, fname);
++	    return 0;
++	}
++#endif
+ 	if (gotpath == NULL) {
+ 	    dlc = maybe_download_addons(NULL, fname, &gotpath);
+ 	}
+@@ -2560,6 +2601,14 @@ static int find_or_download_pdf (int code, int pref, char *fullpath)
  	}
      }
  
 +#ifdef __EMSCRIPTEN__
 +    if (!gotit) {
-+	/* the browser opens the online copy (where gretl downloads it from) */
-+	sprintf(fullpath, "https://downloads.sourceforge.net/project/gretl/manual/%s", fname);
++	/* the browser opens (or downloads) the online copy */
++	web_manual_url(fullpath, fname);
 +	return 0;
 +    }
 +#endif
