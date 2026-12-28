@@ -777,7 +777,8 @@ concrete: file names, commands, error messages, commit hashes.
   remap (gw-display's `up` releases all held buttons). `?mac=1` / `?mac=0` in the URL overrides the platform
   test, so the remap can be tried on Linux/Windows.
 - Checked: Node test with mocked events (Mac Ctrl+click → button 2/ctrl off; Cmd, plain, right-click,
-  Ctrl+Cmd, Linux, `?mac=0`, synthetic events → passed through). Not yet checked in a real browser.
+  Ctrl+Cmd, Linux, `?mac=0`, synthetic events → passed through). **Owner confirmed on a Mac (2026-12-28):
+  Ctrl+click now opens the context menu properly.**
 - Behaviour to expect: gretl shows the popup only if ≥ 1 variable is selected, and a right-click doesn't
   select the row first — so select the variable (plain click) before Ctrl+clicking it.
 - Next step unchanged: P3 continued (140 unclear references).
