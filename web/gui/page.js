@@ -83,6 +83,16 @@
   const kernel = new GWeb.Kernel(display, { image, programs: () => ({ js: 'app.js', module }),
     env: { HOME, USER: 'user', FONTCONFIG_PATH: '/etc/fonts', XDG_DATA_DIRS: '/usr/share', GDK_BACKEND: 'broadway' } });
   window.k = kernel; // handy in the console, and used by the tests
+  // P9: the port's runtime has no waitpid(). A program gretl runs and waits for (gnuplot: runtime/gw-spawn.c)
+  // learns that the child has exited when the child's pipe closes; its exit status is written here first, to
+  // /tmp/.gw-exit/<pid>. Files and pipe events reach a process through the same ordered queue, so the parent
+  // has the file when it sees the pipe close. gretl itself (pid of the page's run) is left out.
+  const exited = kernel.exited.bind(kernel);
+  kernel.exited = (p, status, why) => {
+    if (kernel.procs.get(p.pid) === p && p !== gretl)
+      kernel.fsOp(null, { k: 'fs', op: 'write', path: '/tmp/.gw-exit/' + p.pid, d: new TextEncoder().encode(String(status | 0)), mtime: Date.now() });
+    return exited(p, status, why);
+  };
   if (store) try { for (const [path, d] of await store.all()) if (keep(path)) kernel.remember({ k: 'fs', op: 'write', path, d, mtime: Date.now() }); } catch (e) { console.warn(e); }
 
   let gretl = null, poll;

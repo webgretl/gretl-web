@@ -1,0 +1,80 @@
+lib: run gnuplot through the web runtime under Emscripten.
+
+Why: in the browser there is no fork/exec, so g_spawn_command_line_sync() fails and gretl can't run
+gnuplot: no plots. gretl-web links gnuplot into the same WebAssembly module and provides
+gw_spawn_command_line_sync() (runtime/gw-spawn.c: runs it in a separate worker and waits for it), with
+GLib's signature and meaning.
+
+Fix: under __EMSCRIPTEN__, the two calls that run gnuplot synchronously -- gretl_spawn()
+(gretl_utils.c: making a graph) and get_gp_version_info() (graphing.c: the version check) -- go through
+a local spawn_command_line_sync() macro that uses gw_spawn_command_line_sync() when it is linked in
+(weak declaration) and GLib's function otherwise. Other platforms are unchanged.
+
+diff --git a/lib/src/graphing.c b/lib/src/graphing.c
+index 73d665a..3867522 100644
+--- a/lib/src/graphing.c
++++ b/lib/src/graphing.c
+@@ -29,6 +29,20 @@
+ #include "usermat.h"
+ #include "gretl_panel.h"
+ #include "missing_private.h"
++
++#ifdef __EMSCRIPTEN__
++/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (linked into the same
++   module) in a separate worker and waits for it; same signature as g_spawn_command_line_sync().
++   Weak: absent from builds without the GUI runtime, which then fall back to GLib. */
++extern gboolean gw_spawn_command_line_sync (const gchar *command_line, gchar **standard_output,
++                                            gchar **standard_error, gint *wait_status,
++                                            GError **error) __attribute__((weak));
++# define spawn_command_line_sync(c, o, e, s, err) \
++    (gw_spawn_command_line_sync != NULL ? gw_spawn_command_line_sync(c, o, e, s, err) : \
++     g_spawn_command_line_sync(c, o, e, s, err))
++#else
++# define spawn_command_line_sync(c, o, e, s, err) g_spawn_command_line_sync(c, o, e, s, err)
++#endif
+ #include "gretl_string_table.h"
+ #include "gretl_gridplot.h"
+ #include "uservar.h"
+@@ -285,7 +299,7 @@ static int get_gp_version_info (void)
+     line = g_strdup_printf("\"%s\" -e 'set print \"-\"; "
+ 			   "print sprintf(\"%%.1f.%%s\", GPVAL_VERSION, GPVAL_PATCHLEVEL)'",
+ 			   gnuplot_path);
+-    ok = g_spawn_command_line_sync(line, &buf, NULL, &status, NULL);
++    ok = spawn_command_line_sync(line, &buf, NULL, &status, NULL);
+ 
+     if (!ok || buf == NULL) {
+ 	err = 1;
+diff --git a/lib/src/gretl_utils.c b/lib/src/gretl_utils.c
+index d8be86a..a682bfe 100644
+--- a/lib/src/gretl_utils.c
++++ b/lib/src/gretl_utils.c
+@@ -29,6 +29,20 @@
+ #include "gretl_panel.h"
+ #include "gretl_string_table.h"
+ #include "gretl_xml.h"
++
++#ifdef __EMSCRIPTEN__
++/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (linked into the same
++   module) in a separate worker and waits for it; same signature as g_spawn_command_line_sync().
++   Weak: absent from builds without the GUI runtime, which then fall back to GLib. */
++extern gboolean gw_spawn_command_line_sync (const gchar *command_line, gchar **standard_output,
++                                            gchar **standard_error, gint *wait_status,
++                                            GError **error) __attribute__((weak));
++# define spawn_command_line_sync(c, o, e, s, err) \
++    (gw_spawn_command_line_sync != NULL ? gw_spawn_command_line_sync(c, o, e, s, err) : \
++     g_spawn_command_line_sync(c, o, e, s, err))
++#else
++# define spawn_command_line_sync(c, o, e, s, err) g_spawn_command_line_sync(c, o, e, s, err)
++#endif
+ #include "forecast.h"
+ #include "gretl_typemap.h"
+ 
+@@ -2061,7 +2075,7 @@ int gretl_spawn (char *cmdline)
+ 
+     gretl_error_clear();
+ 
+-    ok = g_spawn_command_line_sync(cmdline,
++    ok = spawn_command_line_sync(cmdline,
+                                    &sout,   /* standard output */
+                                    &errout, /* standard error */
+                                    &status, /* exit status */
