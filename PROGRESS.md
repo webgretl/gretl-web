@@ -996,3 +996,40 @@ concrete: file names, commands, error messages, commit hashes.
   - My first test assumed a script plot shows a window. It doesn't in native gretl either: scripts run in batch
     mode. gretl also deletes `~/.gretl/gretltmp.png` after loading it, so tests must check the window, not the file.
 - Notes: 4 CI cycles (1 P12 test fix, 3 P9).
+
+### 2026-12-28 — P10: Stubs — done (menu-triggered paths checked by build only, see below)
+- Done:
+  - `patches/gretl/0013-web-no-foreign-programs.patch` (lib + plugins, `#ifdef __EMSCRIPTEN__`): `foreign`/`mpi`
+    blocks and `execute_R_buffer()` → "... can't be run in the browser version of gretl" (E_EXTERNAL, block
+    discarded); X-13ARIMA/TRAMO spawn helpers (plugin/arma_x12.c, plugin/tramo-x12a.c) → same kind of message
+    (for `arima --x-13arima` gretl appends its own "Failed to execute x12arima").
+  - `0014-web-gui-no-external-programs.patch` (GUI): message boxes for editor "Run" in other languages
+    (`run_foreign_script`), Tools > Start GNU R (`start_R`), LaTeX (`latex_compile`), printing
+    (`print_window_content`, `sourceview_print`), mail (`send_attachment`).
+  - `0015-web-open-in-browser.patch` (GUI): `gretl_fork()` → `gw_open()`; manuals not installed → online URL
+    `https://downloads.sourceforge.net/project/gretl/manual/<file>` (where gretl downloads them from).
+  - `runtime/gw-app.c`: `gw_open()` writes `/tmp/.gw-req/<pid>-<n>` ("url\n…" or "file\n<path>");
+    `web/gui/page.js` handles it in `kernel.onFile`: http(s) → `window.open`; a file → blob tab (pdf/html/png/svg/
+    text) or download; if the tab is blocked, a toast with an "Open" button. `window.gwOpened` lists requests.
+  - Tests: `tests/p10-foreign.inp`, `tests/p10-x13.inp` (run by `scripts/gretl-cli.sh`, engine CI);
+    `tests/gui-stubs.mjs` (gui CI step "Stubs and links (P10)"). docs/gaps.md: section "External programs,
+    printing, mail, links (P10)". gui.yml now also triggers on `runtime/**`.
+- State: engine run **52225450047** green (both P10 scripts give the clear message, no "Failed to fork";
+  harness PASS 140 / BOTH-FAIL 17 / DIFF 0 / WASM-FAIL 0 / NONDET 1). GUI run **52227319590** green: a script
+  with a foreign block runs and shows its output window, nothing forks; the page handles a request file.
+  gui-site/ refreshed with this build (no server was running; start one to test).
+- **Not verified automatically** (compiled, linked, but no test reaches them): the menu-triggered paths —
+  Help > User's guide → online manual tab, links in help texts, LaTeX/print/mail message boxes. In headless
+  Chrome gretl's menus don't open (Alt+H and Down only highlight "Help"; a click on "Help" at (+543,+84) from
+  the main window's corner — shadow included — highlights it too, no popup; screenshot `gui-stubs-menu.png`).
+  The test reports this as "NOT VERIFIED" without failing.
+- Owner check: Help > User's guide (should open the PDF from sourceforge in a new tab); File > Print in a
+  script window (message box); a script with `foreign language=R … end foreign` (error in the output).
+- Next step: **P11** (clipboard), in ROADMAP order.
+- Blockers / owner needed: only the owner check above.
+- Found, not fixed:
+  - Menus don't open in headless Chrome tests (keyboard or click on the menubar), though they do for the owner
+    in a real browser. P13 (menu test) needs this solved first; look at how the port's `menus.mjs` opens them.
+  - dbnomics/geoplot add-on manuals still fail (add-on download needs network, G2).
+- Notes: 5 CI cycles (1 engine-script `set -e` fix, 3 attempts at opening the Help menu, 1 test reshuffle).
+  The x13 menu items in the GUI are already greyed out (gretl finds no x13as), so no GUI patch was needed there.

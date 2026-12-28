@@ -67,7 +67,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P4 | Signature fixes: from P3 | Mismatches found by P3 fixed (~120 expected); gui-callcheck: 0 mismatched, unclear only where documented | P3 | done |
 | P8 | gnuplot | gnuplot with the pngcairo terminal builds against the same cairo/pango and is linked into the module as a program chosen by `argv[0]` | G3 | done |
 | P9 | Plots in the GUI | gretl's GUI shows plots. The async gnuplot path (`g_child_watch_add`) works, or the web build uses the synchronous path | P8 | done |
-| P10 | Stubs | `foreign` (R/Python/Octave/Stata/Ox/Julia), X-13/TRAMO, LaTeX, printing and mail fail gracefully with a clear message. URLs and manuals open via `window.open`. All recorded in `docs/gaps.md` | G3 | todo |
+| P10 | Stubs | `foreign` (R/Python/Octave/Stata/Ox/Julia), X-13/TRAMO, LaTeX, printing and mail fail gracefully with a clear message. URLs and manuals open via `window.open`. All recorded in `docs/gaps.md` | G3 | done |
 | P11 | Clipboard | Text copied in gretl (output tables, model results) reaches the system clipboard | G3 | todo |
 | P12 | Files and persistence | gretl's `share/` is packed as a read-only image; "Open from computer" and "My files" buttons work; user files and settings persist in IndexedDB | G3 | done |
 | P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P4 | todo |
