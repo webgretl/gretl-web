@@ -16,11 +16,12 @@ GtkWidget *gsv_smoke (void) {
 C
 emcc $CFLAGS $(pkg-config --cflags gtksourceview-4 | sed s/-pthread//g) -c $BLD/gsv-smoke.c -o $BLD/gsv-smoke.o
 emnm $PREFIX/lib/libgtksourceview-4.a > $BLD/gsv-nm.txt
-# gtksourceview_get_resource: scripts/gui-link.sh pulls the GResource object in by this name
-for s in gtk_source_view_new_with_buffer gtk_source_buffer_new_with_language gtk_source_language_manager_get_default gtksourceview_get_resource; do
+for s in gtk_source_view_new_with_buffer gtk_source_buffer_new_with_language gtk_source_language_manager_get_default; do
   grep -q " T $s\$" $BLD/gsv-nm.txt || { echo "missing: $s"; grep -m3 "$s" $BLD/gsv-nm.txt; head -5 $BLD/gsv-nm.txt; exit 1; }
 done
 echo "$(grep -c ' T gtk_source_' $BLD/gsv-nm.txt) gtk_source_* functions defined"
+# scripts/gui-link.sh links this member as an object (its constructor registers the completion UI)
+emar t $PREFIX/lib/libgtksourceview-4.a | grep -i gresource || { echo "missing: gtksourceview GResource object"; exit 1; }
 echo "gtksourceview-4 check: OK"
 echo "libcurl $(pkg-config --modversion libcurl): $(pkg-config --libs libcurl)"
 emnm $PREFIX/lib/libcurl.a 2>/dev/null | grep -q " T curl_easy_perform$" || { echo "missing: curl_easy_perform"; exit 1; }

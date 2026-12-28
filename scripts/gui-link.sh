@@ -28,11 +28,16 @@ PY
 objs=$(echo "$objs" | sed "s|^$B/gui/gretl\.o\$|$NS/gretl.o|")
 emcc $CFLAGS -c "$ROOT/runtime/gw-progs.c" -o "$NS/gw-progs.o"
 L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 cairo-pdf libcurl libxml-2.0 json-glib-1.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g')
-# gtksourceview registers its GResource (gtksourcecompletion.ui) only from a constructor in
-# gtksourceview-gresources.o, which nothing references: a static link drops it ("resource ... does not
-# exist" when the completion is created). -u pulls the object in; its constructor then runs at start-up.
-# (glib-compile-resources names it after the XML file: gtksourceview.gresource.xml -> gtksourceview_*)
-KEEP="-Wl,--undefined=gtksourceview_get_resource"
+# gtksourceview registers its GResource (gtksourcecompletion.ui) only from a constructor in its
+# gtksourceview-gresources object, which nothing references: a static link drops it ("resource ... does
+# not exist" when the completion is created; -Wl,--undefined=<getter> did not pull it in). So the object
+# is extracted from the archive and linked as an object: always included, constructor kept.
+GA=$PREFIX/lib/libgtksourceview-4.a GRES=$NS/gsv-res; mkdir -p "$GRES"
+mem=$(emar t "$GA" | grep -i 'gresource' || true)
+[ -n "$mem" ] || { echo "FAIL: no gresource member in $GA; members with 'res':"; emar t "$GA" | grep -i res | head; exit 1; }
+(cd "$GRES" && emar x "$GA" $mem)
+echo "gtksourceview resource object: $mem ($(emnm "$GRES/$mem" | grep -v ' U ' | awk '{print $NF}' | tr '\n' ' '))"
+KEEP="$GRES/$mem"
 s=$(date +%s)
 GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" "$NS/gw-progs.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi $KEEP \
@@ -43,11 +48,8 @@ if [ -n "$link_failed" ]; then
   grep -iE 'mismatch|error' "$T/gui-link.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link.log"; echo "FAIL: link"; exit 1
 fi
 ls -l "$G"/app.* | awk '{print $5, $9}'
-# resources registered only by constructors must be in the module (names kept by --profiling-funcs)
-for f in gtksourceview_get_resource; do
-  grep -aq "$f" "$G/app.wasm" || { echo "FAIL: $f not linked (GResource would be missing)"; exit 1; }
-done
-# ... and the bundle's data: the file name occurs in the code (the path asked for) and in the bundle
+# the GResource bundle must be in the module: the file name occurs in the code (the path asked for) and in
+# the bundle's data
 [ "$(grep -ao 'gtksourcecompletion\.ui' "$G/app.wasm" | wc -l)" -ge 2 ] || { echo "FAIL: gtksourceview GResource data not linked"; exit 1; }
 
 # --- root image (layout as the port's build-test.sh, plus gretl's tree under /gretl = its --prefix)
