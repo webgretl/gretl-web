@@ -902,3 +902,34 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes: 1 CI cycle. The scan was an ad-hoc script (not committed): regex over g_signal_connect* calls, handler
   parameter counts vs. the class-struct signal types. If more gtksourceview traps show up, a proper fix is running gui-callcheck's typescan over gtksourceview's sources (proposed as part of
   P13 follow-ups).
+
+### 2026-12-28 — Crash fix 2: gtksourceview's GResource missing (owner report, no chunk) — done
+- Report (owner, build of run 52206834450): File › Script files › New script › Gretl script aborts with
+  "GtkSourceView-ERROR: Error while loading the completion UI: The resource at
+  /org/gnome/gtksourceview/ui/gtksourcecompletion.ui does not exist" (exit 134). (The signature trap of the
+  previous entry is gone: the editor now gets as far as creating its completion.)
+- Cause (confirmed): gtksourceview's only GResource bundle (gtksourceview.gresource.xml → the completion UI) is
+  compiled by meson into `meson-generated_.._gtksourceview-gresources.c.o` with `--internal` (hidden symbols) and
+  registered only by a constructor (`gtksourceviewresource_constructor`). Nothing references the object, so the
+  static link left it out of the archive: app.wasm had no `gtksourceview_*resource*` functions and the UI's
+  name only once (the path asked for, not the bundle).
+- Fix (scripts/gui-link.sh): extract that member from libgtksourceview-4.a (`emar t | grep gresource`, `emar x`)
+  and link it as an object: always included, constructor kept, independent of symbol names. Post-link check:
+  `gtksourcecompletion.ui` must occur ≥ 2 times in app.wasm (code + bundle data), else FAIL. gui-deps-check.sh
+  checks that the archive has the gresource member.
+  Attempts: (1) `-Wl,--undefined=gtksourceview_gresources_get_resource` — wrong name (glib-compile-resources
+  names it after the XML file: `gtksourceview_get_resource`); (2) right name — still not pulled in, module size
+  unchanged (the getter is hidden; why wasm-ld didn't fetch the member wasn't investigated further);
+  (3) explicit object — works.
+- Other gtksourceview resources: none. It has one gresource.xml (only gtksourcecompletion.ui); language specs
+  and style schemes are plain files, staged in the root image (/usr/share/gtksourceview-4, gretl's .lang and
+  styles under /gretl/share/gretl/gtksourceview). The UI's types: GtkSourceCompletionInfo is registered by
+  g_type_ensure in class_init; the private GtkSourceCompletionContainer is created in code and exposed to the
+  builder, so no name lookup is needed. Other libraries we build (curl, gnuplot) have no GResources; gretl's
+  icons are a .gresource file loaded at run time; GTK/GDK in the port register their resources explicitly.
+- State: run **52209567845** green (app.wasm 25.98 MB, +5.5 KB; main window and gnuplot tests pass). The
+  owner's served site (gui-site/) was refreshed. **Owner retest:** File › Script files › New script › Gretl
+  script; Data › Dataset info.
+- Next step unchanged: **P9**.
+- Notes: 3 CI cycles (the stop rule's limit for one error: it was fixed on the third). Session total: 6 build
+  cycles. A runtime test that opens the script editor belongs to P13.
