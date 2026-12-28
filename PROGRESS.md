@@ -1068,3 +1068,81 @@ concrete: file names, commands, error messages, commit hashes.
   gtk_selection_convert (gtkselection.c, before the Broadway "disabled" branch), so reading back works.
   wasm-ld supports `--wrap`; GTK isn't built with LTO. SourceForge manual URLs send `content-disposition:
   attachment` and no CORS headers; gretl.sourceforge.net/gretl-help/ has no directory listing (files found by HEAD).
+
+### 2026-12-28 — P12b: Browser file picker — done (owner added the chunk and lifted the one-chunk rule for P12b + P13)
+- Done (commits 65c45c5 … 7a0c1f4: the patch and glue in 65c45c5, test and CI fixes after it, up to the
+  "P13: CI: note where…" commit):
+  - `patches/gretl/0016-web-browser-file-picker.patch` (`#ifdef __EMSCRIPTEN__`, gui/fileselect.c): gtk_file_selector(),
+    for every open action (`action < END_OPEN`: Open data, Script files, Append data, Open session, databases, function
+    packages, markers/labels/bars, maps…) with no explicit start directory, calls `gw_pick_file()` instead of a
+    GtkFileChooserDialog and passes the path to gretl's own `file_selector_process_result()`, so each dialog keeps its
+    own handling (Append appends, etc.). Start directory given (an add-on's examples), folder choosers, save dialogs:
+    GTK's dialog as before. gretl has no other file chooser (grep'd).
+  - `runtime/gw-app.c`: `gw_pick_file()` writes the request "pick" and waits in a nested GMainLoop (as gtk_dialog_run)
+    for the page's "picked <path>" / "pickcancel" (new gw_app_request verbs). A new open dialog while one is pending
+    cancels the old one (for browsers without the input `cancel` event). Deviation from the brief: the answer is not the
+    "open" request (gretl's drop handler, opens by file type) but "picked", so the dialog's action is kept.
+  - `web/gui/page.js`: `pick()` → `input.showPicker()`; chosen file → `~/gretl/<name>` → "picked"; `cancel` event →
+    "pickcancel". If showPicker throws (no user activation): a notice "gretl wants to open a file from your computer."
+    with **Choose file…** (fresh click opens the picker) and ✕ (cancel); the notice stays until answered. My files
+    has a new **Open** button (opens a file of gretl's home in gretl), since gretl's open dialogs now show the computer.
+  - Test `tests/gui-picker.mjs` (gui CI step "Browser file picker (P12b)"), helper `tests/gui-probe.mjs`.
+  - docs/gaps.md "GUI: files and persistence": open dialogs, user activation, fallback.
+- State: gui run **52373767383** green. Picker test: real clicks File > Open data > User file → **the browser picker
+  opens** (1.45–1.7 s after the click, including the test's menu walk: the click's user activation survives the round
+  trip page → worker → gretl → page); picked .gdt becomes the dataset; Cancel → gretl responds; Script files > User
+  file opens the script in an editor; dialog reached 6 s after the last click → notice; its button opens the picker.
+  Engine run 52364111619 green (DIFF 0, WASM-FAIL 0; PASS 139, NATIVE-FAIL 1, i.e. one native reference run failed,
+  unrelated: the patch is GUI-only). gui-site/ refreshed with this build.
+- Owner check: in a real browser, File > Open data > User file (picker should open at once), pick a .gdt/.csv/.xlsx;
+  File > Append data; cancel the picker and open again; Firefox/Safari may need the notice's button more often.
+- Next step: P14 (see P13 entry).
+- Blockers / owner needed: only the owner check.
+- Found, not fixed: headless Chrome blocks completely (even screenshots) while an unintercepted file picker is open:
+  tests that may reach an open dialog must intercept (`b.cancelPickers()` in gui-probe.mjs). The old P10 stubs test
+  hung on exactly that (its blind click hit the script editor's Open button).
+- Notes: activation window is Chrome's transient user activation (5 s); real round trip measured ≈1.5 s in CI.
+
+### 2026-12-28 — P13: Menu test — done (no crashes found)
+- Done:
+  - Headless-menu problem solved: **menus do open in headless Chrome**. In P10 the click on "Help" landed on the script
+    editor and output windows covering gretl's main window (screenshot gui-stubs-menu.png of run 52322532226). The port's
+    menus.mjs just clicks at fixed menubar coordinates with an uncovered window. Two more traps: a tab gretl opens comes
+    to the front, and a background page gets no animation frames, so the display never shows new popups and clicks fall
+    through (tests close other tabs: `b.closeTabs()`); screenshots of a background tab hang.
+  - `runtime/gw-test.c` (linked by gui-link.sh): a probe answering page requests "test <cmd>": `menus` (every menu
+    item of every visible window with a menu bar, labels, S/I/M), `activate <path>` (gtk_menu_item_activate on an idle),
+    `geom <path>` (screen position, for real clicks), `wins` (titles of visible windows), `close` (gtk_window_close on
+    all but the main window), `ping`. page.js: `window.gwRequest`, answers in `window.gwTest`.
+  - `tests/gui-menus.mjs` [shard count]: every sensitive main-window item (File > Exit skipped; items that change the
+    dataset last), phase "nodata" and phase "data" (ramanathan/data9-7.gdt, quarterly). Per item: activate, list new
+    windows, cancel any picker, close, ping; CRASH (gretl exited) / HANG (no pong) → screenshot + restart.
+    CI: job `menus` in gui.yml, 4 parallel shards, runs even when another GUI test failed (site uploaded whenever the link
+    succeeds); results in artifacts `gui-menus-<n>` (`gui-menus-<n>.txt`, one line per item) and the job summaries.
+  - `tests/gui-stubs.mjs` part 3 rewritten: closes covering windows, opens Help with real clicks, now required.
+- State: run **52373767383**: **420 activations (211 nodata, 209 data), 0 crashes, 0 hangs**, 5 with GTK criticals:
+  - Tools > Preferences > General (both phases): `gtk_box_pack: assertion 'GTK_IS_WIDGET (child)' failed`
+  - Add > Observation range dummy: `g_object_set_data: 'G_IS_OBJECT (object)'`, `gtk_spin_button_get_value_as_int:
+    'GTK_IS_SPIN_BUTTON'` …
+  - Variable > Edit attributes: `gtk_entry_set_text: 'text != NULL'`
+  - Add > Index variable: `gtk_tree_store_get_path: 'iter->stamp == priv->stamp'`
+  Opened nothing visible (43): mostly expected (Add > … of selected variables with none selected, Select all, Index
+  variable/Time trend add silently). To check in P14: **Help > Check for updates** (no message at all; no network, G2)
+  and Data > Paste from clipboard (known P11 gap: no paste from outside).
+- Limits of this test (for P14): (1) The probe counts items under a greyed-out top menu as sensitive
+  (gtk_widget_is_sensitive doesn't follow a submenu's attach widget), so "nodata" also activated items a user can't
+  reach — a superset, harmless for crash-finding; fix: AND the parent's sensitivity in list_shell(). (2) Only the main
+  window's menus; model/output windows' menus and dialogs' OK paths are not exercised (dialogs are opened and closed).
+  (3) `geom` gave a bogus y (23539107) for Help > User's guide (first-level item of the Help popup) while File > Open
+  data > User file worked; the stubs test then opened the manual through the probe fallback (its "clicks:" line in the
+  log shows it). The real-click path is proven by gui-picker.mjs and the Help popup opening.
+- Next step: **P14**: check whether the 5 criticals also occur in native gretl (run the same menu items natively, or
+  read the code: preferences.c gtk_box_pack, dialogs.c range dummy, the attributes dialog); fix the probe's
+  sensitivity and geom issues; extend gui-menus.mjs to a model window (e.g. OLS on data9-7 via the probe) and to
+  pressing OK in dialogs with defaults. Then Help > Check for updates message.
+- Blockers / owner needed: none.
+- Found, not fixed: `scripts/ci-setup.sh` apt-get update once hung 10 min (run 52371557703); now with a timeout and one
+  retry. The Codespace's bubblewrap sandbox still can't create namespaces (commands ran unsandboxed).
+- Notes: 6 GUI CI cycles over both chunks (1 build, 4 test fixes, 1 lost to the apt hang) plus one re-trigger; the
+  6-cycle limit was reached, so the geom issue was recorded instead of fixed. The token can't cancel or dispatch runs
+  (HTTP 403): re-trigger by pushing a change under gui.yml's paths. Job logs are readable only after the whole run ends.
