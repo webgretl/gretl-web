@@ -1,0 +1,62 @@
+gui: open URLs, PDFs and other files in a browser tab under Emscripten; online manuals.
+
+Why: gretl_fork() (base_utils.c) starts a web browser, PDF viewer or xdg-open for links in help
+texts, Help > gretl website, manuals, the plot "display PDF" item, and so on. In the browser
+there is no fork/exec and these failed with "Failed to fork", followed by the preferences dialog
+("Programs" tab). The PDF manuals are not in gretl-web's share/ image, and gretl's download of
+them needs sockets.
+
+Fix: under __EMSCRIPTEN__,
+ - gretl_fork() passes its argument to gw_open() (gretl-web's runtime, runtime/gw-app.c). gw_open()
+   asks the page to open an http(s) URL in a new tab, or a file of the virtual file system as a
+   blob in a new tab. Anything else (the calculator, a folder, a new gretl instance) gets a
+   message box.
+ - find_or_download_pdf() (helpfiles.c), if the manual isn't installed, returns the online URL
+   that gretl would download it from, so it opens in a browser tab.
+Other platforms are unchanged. Generated against gretl 2118d7a.
+
+diff --git a/gui/base_utils.c b/gui/base_utils.c
+index 366cbc7..50b9f96 100644
+--- a/gui/base_utils.c
++++ b/gui/base_utils.c
+@@ -723,6 +723,21 @@ int gretl_fork (const char *progvar, const char *arg,
+     GError *err = NULL;
+     gboolean run;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs in the browser: the page opens URLs and
++       files (PDF, HTML, images) in a new browser tab */
++    {
++	extern int gw_open (const char *target); /* gretl-web runtime */
++
++	if (arg != NULL && strcmp(progvar, "calculator") && !gw_open(arg)) {
++	    return 0;
++	}
++	errbox_printf(_("%s isn't available in the browser version of gretl"),
++		      arg != NULL && *arg != '-' ? arg : progvar);
++	return 1;
++    }
++#endif
++
+ #ifndef GRETL_EDIT
+     if (!strcmp(progvar, "calculator")) {
+ 	prog = calculator;
+diff --git a/gui/helpfiles.c b/gui/helpfiles.c
+index 8316e09..eeea34e 100644
+--- a/gui/helpfiles.c
++++ b/gui/helpfiles.c
+@@ -2560,6 +2560,14 @@ static int find_or_download_pdf (int code, int pref, char *fullpath)
+ 	}
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    if (!gotit) {
++	/* the browser opens the online copy (where gretl downloads it from) */
++	sprintf(fullpath, "https://downloads.sourceforge.net/project/gretl/manual/%s", fname);
++	return 0;
++    }
++#endif
++
+     if (!gotit) {
+ 	/* try downloading the manual file */
+ 	err = get_writable_doc_path(fullpath, fname);

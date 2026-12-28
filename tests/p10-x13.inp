@@ -1,0 +1,3 @@
+# P10: X-13ARIMA can't run in the browser; gretl must say so clearly (patch 0013)
+open DATADIR/data/ramanathan/data9-7.gdt
+arima 1 0 0 ; QNC --x-13arima

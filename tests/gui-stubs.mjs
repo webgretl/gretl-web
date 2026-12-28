@@ -1,0 +1,52 @@
+// P10: what the browser can't do fails cleanly, and links open in the browser. In headless Chrome:
+//  1. Help > User's guide (Alt+H, U): the manual isn't installed, so gretl (patch 0015) opens the online
+//     copy through gretl_fork() -> gw_open() (runtime/gw-app.c) -> the page (web/gui/page.js), which
+//     records the request in window.gwOpened and opens a tab.
+//  2. A script with a foreign (R) block, run with Ctrl+R (patch 0013): gretl shows its output window
+//     with the error and keeps running; nothing tries to fork.
+// Screenshot: $GW/t/gui-stubs.png. Exit code 0 = pass.
+import fs from 'fs';
+const GW = process.env.GW;
+const { boot, sleep } = await import(GW + '/port/tests/driver.mjs');
+const T = GW + '/t', LOG = T + '/gui-stubs.log';
+process.env.GW_LOG = LOG; fs.writeFileSync(LOG, '');
+const fail = async (b, msg) => { console.log('FAIL ' + msg); console.log(b.logs.filter(l => /rror|CRITICAL|!!|W!|abort|exit|fork|spawn|gw-req/i.test(l)).slice(0, 40).join('\n')); await b.page.screenshot({ path: T + '/gui-stubs.png' }); await b.close(); process.exit(1); };
+const ready = async (b) => { for (let t = 0; t < 240; t++) { if (await b.page.evaluate(() => !!window.gretlReady)) return; await sleep(500); } await fail(b, 'gretl not ready'); };
+const wins = (b) => b.page.evaluate(() => k.display.wins.filter(w => w.visible && w.w >= 200 && w.h >= 150).map(w => ({ x: w.x, y: w.y, w: w.w, h: w.h })));
+
+const dir = fs.mkdtempSync(T + '/stubs-'), INP = dir + '/gw-foreign.inp';
+fs.writeFileSync(INP, 'nulldata 5\nforeign language=R\n  print(1)\nend foreign\n');
+
+const b = await boot(GW + '/gui-out', 'index.html', { w: 1024, h: 768, log: false });
+await ready(b);
+
+// 1. Help > User's guide
+await b.page.keyboard.down('Alt'); await b.page.keyboard.press('h'); await b.page.keyboard.up('Alt'); await sleep(800);
+await b.page.keyboard.press('u');
+let opened = [];
+for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
+console.log('opened: ' + JSON.stringify(opened));
+if (!opened.some(s => /^url https:\/\/downloads\.sourceforge\.net\/project\/gretl\/manual\/gretl-guide.*\.pdf$/.test(s)))
+  await fail(b, "Help > User's guide did not ask the page to open the online manual");
+
+// 2. a foreign block
+await (await b.page.$('#pick')).uploadFile(INP);
+let w0 = await wins(b), w1 = w0;
+for (let t = 0; t < 60 && w1.length <= w0.length; t++) { await sleep(500); w1 = await wins(b); }
+if (w1.length <= w0.length) await fail(b, 'the script editor did not open');
+const ed = w1[w1.length - 1];
+await b.page.mouse.click(ed.x + ed.w / 2, ed.y + Math.min(ed.h - 20, 150)); await sleep(300);
+await b.page.keyboard.down('Control'); await b.page.keyboard.press('r'); await b.page.keyboard.up('Control');
+const big = (ws) => ws.filter(w => w.w >= 500 && w.h >= 300).length;
+let w2 = await wins(b);
+for (let t = 0; t < 60 && big(w2) <= big(w1); t++) { await sleep(500); w2 = await wins(b); }
+await sleep(1000);
+await b.page.screenshot({ path: T + '/gui-stubs.png' });
+if (big(w2) <= big(w1)) await fail(b, `no script output window (large windows ${big(w1)} -> ${big(w2)})`);
+if (b.logs.some(l => /Failed to fork|Failed to execute child/i.test(l))) await fail(b, 'something tried to fork');
+console.log(`windows: ${w0.length} -> ${w1.length} (editor) -> ${w2.length} (output)`);
+if (!(await b.page.evaluate(() => !!window.gretlReady))) await fail(b, 'gretl exited');
+const errs = b.logs.filter(l => /^!!|^W!/.test(l));
+await b.close();
+if (errs.length) { console.log(errs.slice(0, 20).join('\n')); console.log('FAIL page/worker errors'); process.exit(1); }
+console.log('PASS manuals open in the browser; a foreign block fails cleanly');

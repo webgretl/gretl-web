@@ -1,0 +1,5 @@
+# P10: a foreign block can't run in the browser; gretl must say so clearly (patch 0013)
+nulldata 5
+foreign language=R
+  print(1)
+end foreign

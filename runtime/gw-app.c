@@ -4,9 +4,17 @@
  *   open <path>   open a file the page has written into the virtual file system ("Open from computer",
  *                 a file dropped on the page), exactly as if it had been dropped on gretl's main window:
  *                 gretl's mdata_handle_drag() ends with the same two calls (data, script, session,
- *                 database or function package, by file type). */
+ *                 database or function package, by file type).
+ *
+ * P10: requests from gretl to the page, the other way. gretl's gretl_fork() (patch 0015) calls gw_open()
+ * for a URL or file it would hand to a web browser, PDF viewer or xdg-open. gw_open() writes the request
+ * to a small file, /tmp/.gw-req/<pid>-<n> ("url\n<url>" or "file\n<absolute path>"); the kernel reports
+ * every file write to the page (kernel.onFile), and web/gui/page.js opens a new browser tab. */
+#include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include <glib.h>
+#include <glib/gstdio.h>
 
 void set_tryfile (const char *fname);                 /* gui/gretl.c */
 gboolean open_tryfile (gboolean startup, gboolean dnd);
@@ -22,4 +30,47 @@ void gw_app_request (const char *what, const char *arg)
         set_tryfile(arg);
         open_tryfile(FALSE, TRUE);
     }
+}
+
+int gw_open (const char *target);
+
+static int gw_page_request (const char *what, const char *arg)
+{
+    static int seq;
+    gchar *path;
+    FILE *fp;
+    int err = 1;
+
+    g_mkdir_with_parents("/tmp/.gw-req", 0700);
+    path = g_strdup_printf("/tmp/.gw-req/%d-%d", (int) getpid(), ++seq);
+    fp = fopen(path, "w");
+    if (fp != NULL) {
+        fprintf(fp, "%s\n%s", what, arg);  /* one write: the page sees the whole request */
+        err = fclose(fp) != 0;
+    }
+    g_free(path);
+    return err;
+}
+
+/* Returns 0 if the page was asked to open @target, non-zero if it can't be opened. */
+int gw_open (const char *target)
+{
+    gchar *path;
+    int err = 1;
+
+    if (target == NULL || *target == '\0') {
+        return 1;
+    }
+    if (g_str_has_prefix(target, "https://") || g_str_has_prefix(target, "http://")) {
+        return gw_page_request("url", target);
+    }
+    if (g_str_has_prefix(target, "file://")) {
+        target += 7;
+    }
+    path = g_canonicalize_filename(target, NULL);   /* relative to gretl's current directory */
+    if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+        err = gw_page_request("file", path);
+    }
+    g_free(path);
+    return err;
 }

@@ -194,7 +194,31 @@
   };
   window.gwFlush = flush; // for the tests
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); // the tab may be closing
+  // ---- P10: gretl asks the page to open a URL or a file in a new tab (runtime/gw-app.c gw_open(): help links,
+  // the gretl website, the PDF manuals, a plot's PDF). A request is a small file /tmp/.gw-req/<pid>-<n>:
+  // "url\n<http(s) URL>" or "file\n<path>". If the browser blocks the new tab (no recent click), a notice
+  // offers a button that opens it.
+  const types = { pdf: 'application/pdf', html: 'text/html', htm: 'text/html', png: 'image/png', svg: 'image/svg+xml',
+    txt: 'text/plain', inp: 'text/plain', csv: 'text/plain', log: 'text/plain' };
+  const tab = (href, name) => { // (with 'noopener', window.open() returns null even when it worked)
+    const w = window.open(href, '_blank');
+    if (w) w.opener = null; else toast(`gretl wants to open ${name}`, 'Open', () => { const v = window.open(href, '_blank'); if (v) v.opener = null; });
+  };
+  window.gwOpened = []; // for the tests
+  const pageRequest = (o) => {
+    kernel.fsOp(null, { k: 'fs', op: 'unlink', path: o.path });
+    const [what, arg = ''] = new TextDecoder().decode(o.d).split('\n');
+    window.gwOpened.push(what + ' ' + arg);
+    if (what === 'url' && /^https?:\/\//.test(arg)) tab(arg, arg);
+    else if (what === 'file') {
+      const d = kernel.readFile(arg), name = arg.split('/').pop(), type = types[name.split('.').pop().toLowerCase()];
+      if (!d) toast(`${name} can't be opened: it isn't in gretl's files`);
+      else if (!type) save(arg);  // e.g. PostScript: the browser can't show it, so download it
+      else { const href = URL.createObjectURL(new Blob([d], { type })); tab(href, name); setTimeout(() => URL.revokeObjectURL(href), 600000); }
+    }
+  };
   kernel.onFile = (o, from) => {
+    if (o.path.startsWith('/tmp/.gw-req/')) { if (o.op === 'write' && o.d && o.d.length) pageRequest(o); return; }
     if (store) {
       if (o.op === 'write' && keep(o.path)) dirty.set(o.path, o.d);
       else if (o.op === 'unlink' && keep(o.path)) dirty.set(o.path, null);

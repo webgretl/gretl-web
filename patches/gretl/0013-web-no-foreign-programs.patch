@@ -1,0 +1,77 @@
+lib, plugins: clear message for foreign blocks and X-13ARIMA/TRAMO under Emscripten.
+
+Why: in the browser there is no fork/exec, so a foreign block (R, Python, Octave, Stata, Ox, Julia),
+an mpi block, `arima --x-12-arima`, and the x13a/tramo functions failed with GLib's "Failed to fork
+(Function not implemented)" and some stderr noise.
+
+Fix: under __EMSCRIPTEN__, foreign_execute() and execute_R_buffer() (lib/src/gretl_foreign.c) and the
+two spawn helpers in plugin/arma_x12.c and plugin/tramo-x12a.c set a clear error message and return
+E_EXTERNAL without trying to run anything. foreign_execute() still discards the block, so the lines
+after it run normally. `foreign --io-funcs` (only writes a file) is unchanged. Other platforms are
+unchanged. Generated against gretl 2118d7a.
+
+diff --git a/lib/src/gretl_foreign.c b/lib/src/gretl_foreign.c
+index 0b156cc..ce1e01a 100644
+--- a/lib/src/gretl_foreign.c
++++ b/lib/src/gretl_foreign.c
+@@ -3836,6 +3836,14 @@ int foreign_execute (DATASET *dset, gretlopt opt, PRN *prn)
+         return write_foreign_io_file(foreign_lang, prn);
+     }
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    foreign_destroy();
++    gretl_errmsg_set(_("foreign and mpi blocks (R, Python, Octave, Stata, Ox, "
++                       "Julia, MPI) can't be run in the browser version of gretl"));
++    return E_EXTERNAL;
++#endif
++
+     if (foreign_lang == LANG_R) {
+         make_gretl_R_names();
+     }
+@@ -3928,6 +3936,11 @@ int execute_R_buffer (const char *buf,
+ {
+     int err = 0;
+ 
++#ifdef __EMSCRIPTEN__
++    gretl_errmsg_set(_("R can't be run in the browser version of gretl"));
++    return E_EXTERNAL;
++#endif
++
+     make_gretl_R_names();
+ 
+ #ifdef USE_RLIB
+diff --git a/plugin/arma_x12.c b/plugin/arma_x12.c
+index 083635b..c3f3e6d 100644
+--- a/plugin/arma_x12.c
++++ b/plugin/arma_x12.c
+@@ -42,6 +42,12 @@ static int tramo_x12a_spawn (const char *workdir, const char *fmt, ...)
+     gchar *sout = NULL, *serr = NULL;
+     char *s;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    gretl_errmsg_set(_("X-13ARIMA and TRAMO/SEATS can't be run in the browser version of gretl"));
++    return E_EXTERNAL;
++#endif
++
+     argv = malloc(2 * sizeof *argv);
+     if (argv == NULL) return 1;
+     argv[0] = g_strdup(fmt);
+diff --git a/plugin/tramo-x12a.c b/plugin/tramo-x12a.c
+index 819c9fd..d2f4b07 100644
+--- a/plugin/tramo-x12a.c
++++ b/plugin/tramo-x12a.c
+@@ -133,6 +133,12 @@ static int glib_spawn (const char *workdir, const char *fmt, ...)
+     int status = 0;
+     int err = 0;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    gretl_errmsg_set(_("X-13ARIMA and TRAMO/SEATS can't be run in the browser version of gretl"));
++    return E_EXTERNAL;
++#endif
++
+     argv[0] = g_strdup(fmt);
+     argv[1] = NULL;
+     i = nargs = 1;

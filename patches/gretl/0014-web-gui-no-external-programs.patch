@@ -1,0 +1,115 @@
+gui: clear message for R, other script languages, LaTeX, printing and mail under Emscripten.
+
+Why: in the browser there is no fork/exec, no printer and no mail server. Running a script in another
+language from an editor window, Tools > Start GNU R, and typesetting with LaTeX failed with GLib's
+"Failed to fork (Function not implemented)". Printing opened GTK's print dialog with nothing to print
+to, and "send by mail" asked for an SMTP server that a browser can't reach.
+
+Fix: under __EMSCRIPTEN__, run_foreign_script() (base_utils.c), start_R() (R_exec.c), latex_compile()
+(guiprint.c), print_window_content() (textutil.c), sourceview_print() (textbuf.c) and
+send_attachment() (callbacks.c) show a message box saying what isn't available and what to do
+instead, and return. Saving .tex files still works. Other platforms are unchanged.
+Generated against gretl 2118d7a.
+
+diff --git a/gui/R_exec.c b/gui/R_exec.c
+index 7ad01d5..aac6403 100644
+--- a/gui/R_exec.c
++++ b/gui/R_exec.c
+@@ -128,6 +128,12 @@ void start_R (const char *buf, int send_data, int interactive)
+     gretlopt Ropt = OPT_G;
+     int err = 0;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("R can't be run in the browser version of gretl"));
++    return;
++#endif
++
+     if (send_data && !data_status) {
+ 	warnbox(_("Please open a data file first"));
+ 	return;
+diff --git a/gui/base_utils.c b/gui/base_utils.c
+index c9832ba..366cbc7 100644
+--- a/gui/base_utils.c
++++ b/gui/base_utils.c
+@@ -663,6 +663,12 @@ static void run_foreign_script (windata_t *vwin, gchar *buf,
+     const char *fname = NULL;
+     int err;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("Scripts in other languages (R, Python, Octave, Stata, Ox, Julia) can't be run in the browser version of gretl"));
++    return;
++#endif
++
+     opt |= OPT_G;
+     err = write_gretl_foreign_script(buf, lang, opt, dataset, &fname);
+ 
+diff --git a/gui/callbacks.c b/gui/callbacks.c
+index dcf200b..32e078e 100644
+--- a/gui/callbacks.c
++++ b/gui/callbacks.c
+@@ -1007,6 +1007,12 @@ void send_attachment (const char *filename)
+     int (*email_file) (const char *, GtkWindow *, void *);
+     int err = 0;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("Sending mail isn't available in the browser version of gretl. Download the file under My files and attach it in your mail program."));
++    return;
++#endif
++
+     email_file = gui_get_plugin_function("email_file");
+ 
+     if (email_file != NULL) {
+diff --git a/gui/guiprint.c b/gui/guiprint.c
+index 701350d..c92393b 100644
+--- a/gui/guiprint.c
++++ b/gui/guiprint.c
+@@ -2107,6 +2107,12 @@ int latex_compile (char *texshort)
+ #endif
+     int err = LATEX_OK;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("LaTeX isn't available in the browser version of gretl. You can save the .tex file and typeset it on your computer."));
++    return LATEX_EXEC_FAILED;
++#endif
++
+ #ifdef G_OS_WIN32
+     if (*latex_path == '\0' && get_latex_path(latex_path)) {
+ 	win_show_last_error();
+diff --git a/gui/textbuf.c b/gui/textbuf.c
+index b1e2710..7c9fbd5 100644
+--- a/gui/textbuf.c
++++ b/gui/textbuf.c
+@@ -807,6 +807,12 @@ void sourceview_print (windata_t *vwin)
+     GtkWidget *mainwin;
+     GError *error = NULL;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("Printing isn't available in the browser version of gretl. Save to a file (it appears under My files) and print it from your computer."));
++    return;
++#endif
++
+     comp = gtk_source_print_compositor_new_from_view(view);
+     print = gtk_print_operation_new();
+ 
+diff --git a/gui/textutil.c b/gui/textutil.c
+index e895630..6c8906a 100644
+--- a/gui/textutil.c
++++ b/gui/textutil.c
+@@ -951,6 +951,12 @@ static void print_window_content (gchar *fullbuf, gchar *selbuf,
+     GError *err = NULL;
+     struct print_info pinfo;
+ 
++#ifdef __EMSCRIPTEN__
++    /* no other programs can be run in the browser */
++    errbox(_("Printing isn't available in the browser version of gretl. Save to a file (it appears under My files) and print it from your computer."));
++    return;
++#endif
++
+     op = gtk_print_operation_new();
+ 
+     if (settings != NULL) {

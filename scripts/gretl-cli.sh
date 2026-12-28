@@ -38,3 +38,15 @@ unset GRETL_HOME
 ( cd "$T" && gretlcli -b ols-native.inp ) > "$T/ols-native.out" 2>&1 || { tail -20 "$T/ols-native.out"; echo "FAIL: native gretlcli"; exit 1; }
 echo "--- wasm gretlcli output:"; cat "$T/ols-wasm.out"
 python3 -I "$ROOT/tests/compare-model.py" "$T/ols-native.out" "$T/ols-wasm.out"
+
+# P10: programs gretl can't run in the browser (foreign blocks, X-13ARIMA) fail with a clear message
+export GRETL_HOME=$GW/gretl/share/
+for t in foreign x13; do
+  sed "s|DATADIR|$GW/gretl/share|" "$ROOT/tests/p10-$t.inp" > "$T/p10-$t.inp"
+  ( cd "$T" && timeout 120 "$NODE25" "$O/gretlcli.js" -b "p10-$t.inp" ) > "$T/p10-$t.out" 2>&1
+  echo "--- p10-$t (exit $?):"; tail -8 "$T/p10-$t.out"
+  grep -q "in the browser version of gretl" "$T/p10-$t.out" || { echo "FAIL: p10-$t: no clear message"; exit 1; }
+  grep -q "Failed to fork" "$T/p10-$t.out" && { echo "FAIL: p10-$t: Failed to fork"; exit 1; }
+done
+unset GRETL_HOME
+echo "P10 stubs: OK"

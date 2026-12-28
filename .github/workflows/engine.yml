@@ -14,6 +14,7 @@ on:
       - scripts/native-gretl.sh
       - tests/plugins-smoke.c
       - tests/e5-ols.inp
+      - tests/p10-*
       - tests/compare-model.py
       - tests/harness.py
       - tests/web-*
