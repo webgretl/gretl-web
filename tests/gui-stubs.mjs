@@ -53,11 +53,17 @@ const help = (await b.menus()).filter(i => /^main\|Help\|/.test(i.path));
 const guide = help.find(i => i.kind === 'S' && /guide/i.test(i.path) && !/\|.*\|.*\|/.test(i.path));
 console.log('Help menu: ' + help.map(i => i.path.slice(10)).join(', '));
 if (!guide) await fail(b, "no Help > User's guide item");
-const err = await b.clickMenu(guide.path);
-if (err) await fail(b, `${err} (clicks: ${b.trace.join('; ')})`);
-let opened = [];
-for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
-console.log('opened: ' + JSON.stringify(opened) + `; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
+// P14b: the Help popup isn't drawn when the main window sits near the right edge of the display (docs/gaps.md);
+// first where gretl put the window, then (if that fails) with the window moved to the left edge
+let opened = [], where = 'as placed';
+for (const pos of [null, [0, 40]]) {
+  if (pos) { await b.page.keyboard.press('Escape'); await sleep(300); console.log('probe: ' + await b.probe('move ' + pos.join(' '))); await sleep(1000); where = 'window moved to the left edge'; }
+  const err = await b.clickMenu(guide.path);
+  if (!err) for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
+  console.log(`real clicks (${where}): ${err || 'clicked'}; opened: ${JSON.stringify(opened)}; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
+  if (!pos) await b.shot('gui-stubs-menu-click-1');
+  if (opened.length) break;
+}
 const clicked = opened.length > 0;
 if (!opened.length) { // the click or the handler? the same item activated through the probe
   await b.shot('gui-stubs-menu-click');
@@ -68,7 +74,7 @@ if (!opened.length) { // the click or the handler? the same item activated throu
 await b.shot('gui-stubs-menu');
 if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
 if (!clicked) await fail(b, `Help > ${guide.path.slice(10)} works through the probe but not with real clicks (geom? clicks: ${b.trace.join('; ')})`);
-console.log("OK Help > User's guide opens the online manual (real clicks)");
+console.log(`OK Help > User's guide opens the online manual (real clicks, ${where})`);
 
 if (!(await b.page.evaluate(() => !!window.gretlReady))) await fail(b, 'gretl exited');
 const errs = b.logs.filter(l => /^!!|^W!/.test(l));

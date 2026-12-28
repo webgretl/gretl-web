@@ -25,9 +25,9 @@ export async function start(name, o = {}) {
   b.geom = async (path) => {
     for (let t = 0; t < 10; t++) {
       const r = await b.probe('geom ' + path), m = /^geom (-?\d+) (-?\d+) (\d+) (\d+)/.exec(r || '');
-      if (m) { if (r.includes('below-menubar')) b.trace?.push(r); return { x: +m[1], y: +m[2], w: +m[3], h: +m[4] }; }
+      if (m) return { x: +m[1], y: +m[2], w: +m[3], h: +m[4] };
       if (!(r || '').startsWith('notready')) return null;
-      b.trace?.push(`geom ${path}: ${r}`); await sleep(300);
+      if (t === 0) b.trace?.push(`geom ${path}: ${r}`); await sleep(300);
     }
     return null;
   };
