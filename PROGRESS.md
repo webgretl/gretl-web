@@ -1211,3 +1211,33 @@ concrete: file names, commands, error messages, commit hashes.
   is near the right of the browser).
 - Notes: owner lifted the one-chunk rule for P14b (same session as P14). The probe's `ok` clicks only one OK per
   item; dialogs that open a second dialog are then closed by `close`.
+
+### 2026-12-28 — P14b: Menu test, part 2 — done (Help popup bug: root cause found, fix split off as P14c)
+- Done (continuing the entry above):
+  - Run 52400771724: moving the main window to the left edge did **not** help — the right-edge theory was wrong.
+  - New probe diagnostics (runtime/gw-test.c): `menuinfo <menu>` (item widths, toggle sizes, images — all normal:
+    Help items 72–165 px, toggle 21, icons 16×16) and `popupinfo <menu>` (allocation of an open popup, monitor).
+  - **Root cause** (run 52407384562, stubs log "popup …" lines): GDK's monitor is **0×0, workarea 0×0** while the
+    screen says 1024×768; every popup (File, Tools, Data, View, Help) is clamped to it (window 12×12, menu 1×1).
+    The stubs test runs at 1024×768 = broadway's default screen size; upstream GTK 3.24 broadway creates the
+    monitor without a size and `_gdk_broadway_screen_size_changed()` skips `gdk_monitor_set_size()` when the size
+    doesn't change (gdkscreen-broadway.c:43, 98–106; gdkdisplay-broadway.c:60). The other GUI tests run at
+    1280×800, where menus draw (gui-picker-menu.png). Recorded in docs/gaps.md.
+  - Menu test (model window + OK presses) green twice: runs 52395511715 and 52400771724, each 327 items,
+    139 OK presses, 0 WARN/CRASH/HANG.
+- State: tests/gui-stubs.mjs (1024×768, real clicks required) **fails by design** until P14c — it is the regression
+  test for the bug. The later gui-compile steps still run (clipboard, picker green). Run 52407384562's menus shards
+  were still running at the end of the session (same test as 52400771724).
+- Next step: **P14c**: patch the port's GTK broadway (patches/gui-deps/, header saying why; check how
+  build-gui-deps.sh / the port apply GTK patches — the GTK build is in the port's deps, the gui-deps cache key
+  must change): e.g. in gdkdisplay-broadway.c after creating the monitor,
+  `gdk_monitor_set_size (display->monitor, 1024, 768)` (and physical size as in size_changed). Then gui-stubs must
+  pass at 1024×768. In the same chunk, fix two comments that still blame the right edge: tests/gui-stubs.mjs header
+  (part 3, "P14b: …right edge") and runtime/gw-test.c (geom doc line); the stubs retry with `move` can go.
+- Blockers / owner needed: reporting the GTK bug upstream (GIMP port / GNOME GTK) is an outside message — owner's
+  go-ahead. Whether P14c runs before P15.
+- Found, not fixed: real users whose browser area is exactly 1024×768 can't use any menu (P14c).
+- Notes: 6 GUI CI cycles used in P14b (1 lost to the Set up hang), so the GTK fix was not attempted. Job logs ARE
+  readable before the whole run ends, per job: `gh api --allow-escape-sequences repos/webgretl/gretl-web/actions/jobs/<job id>/logs`
+  (job id from `gh run view <run> --json jobs`); strip colour codes with `sed 's/\x1b\[[0-9;]*m//g'`.
+  Codespace: libgtk-3-dev installed (.devcontainer) for `gcc -fsyntax-only $(pkg-config --cflags gtk+-3.0) runtime/gw-test.c`.

@@ -147,13 +147,16 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   clipboard; save the plot as a file instead). Pasting from the system clipboard into gretl (Ctrl+V of text
   copied outside the page): GTK's Broadway can't ask the page for it; paste works only for text copied in gretl.
 
-## GUI: Help popup not drawn near the right edge of the display (P14b, cause not yet confirmed)
-- **Differs:** in the stubs test (main window at x 187–837 of a 1024×768 display) a real click on Help highlights
-  "Help" but no popup is drawn; the probe sees its items 1 px wide and ~5.2 million px high (run 52397156389,
-  screenshot gui-stubs-menu-click.png). File, at the left, opens normally (gui-picker.mjs).
-- **Suspected why:** GDK's popup placement (move_to_rect with slide/resize) in the port's broadway backend when
-  a menu doesn't fit to the right. Not gretl code. Under test: tests/gui-stubs.mjs retries with the main window
-  moved to the left edge (probe `move`).
-- **Closing it:** if confirmed, a fix in the port's GDK (patches/gui-deps/, reported to the GIMP port), or
-  placing the main window at the left until then.
-
+## GUI: popup menus collapse when the browser area is exactly 1024×768 (P14b; fix planned in P14c)
+- **Differs:** with a 1024×768 page (tests/gui-stubs.mjs) every popup menu (File, Tools, Data, View, Help) comes up
+  as a 12×12 window with the menu 1×1; nothing is drawn, items get negative widths (GTK criticals
+  `gtk_widget_get_preferred_height_for_width: assertion 'width >= 0'`), so menus can't be used by clicking. At any
+  other size (1280×800 in the other GUI tests) menus work.
+- **Why (upstream GTK 3.24 broadway, confirmed in its source):** the screen starts at 1024×768
+  (gdk/broadway/gdkscreen-broadway.c:43), the monitor is created without a size (gdkdisplay-broadway.c:60), and
+  `_gdk_broadway_screen_size_changed()` returns early when the browser reports the size the screen already has
+  (gdkscreen-broadway.c:98–106), so `gdk_monitor_set_size()` never runs: monitor and workarea stay 0×0 (probe
+  `popupinfo`, run 52407384562) and GtkMenu clamps every popup to them. Not gretl code; not the right edge.
+- **Closing it (P14c):** a patch in patches/gui-deps/ for the port's GTK: size the monitor when it's created
+  (1024×768, matching the screen) or don't skip `gdk_monitor_set_size()` while the monitor is 0×0. Worth reporting
+  to the GIMP port and GTK (outside messages: owner's go-ahead).
