@@ -72,7 +72,8 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P12 | Files and persistence | gretl's `share/` is packed as a read-only image; "Open from computer" and "My files" buttons work; user files and settings persist in IndexedDB | G3 | done |
 | P12b | Browser file picker | File > Open data > User file (and gretl's other "open" dialogs) show the browser's file picker instead of GTK's file dialog; the chosen file goes back to gretl; tested whether the picker opens after the round trip through the worker, fallback described (added by the owner, 2026-12-28) | P12 | done |
 | P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P4 | done |
-| P14 | Crash fixes, batch 1 | Crashes from P13 fixed. Repeat as P14b… as needed | P13 | todo |
+| P14 | Crash fixes, batch 1 | Crashes from P13 fixed. Repeat as P14b… as needed | P13 | done |
+| P14b | Menu test, part 2 | gui-menus.mjs also covers a model window's menus (OLS on data9-7 via the probe) and pressing OK in dialogs with defaults; probe `geom` fixed for first-level popup items; any crashes found fixed | P14 | todo |
 | P15 [owner] | Owner testing | Owner uses the GUI for real workflows and lists problems in `docs/feedback.md` | P14 | todo |
 | P16 | Feedback fixes, batch 1 | Items from P15 fixed. Repeat as needed | P15 | todo |
 | P17 ⚑ [owner] | Public beta | With approval: deployed to GitHub Pages; README with a user guide and known gaps; gretl patches packaged for upstream | P16 | todo |

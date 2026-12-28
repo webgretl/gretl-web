@@ -1146,3 +1146,30 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes: 6 GUI CI cycles over both chunks (1 build, 4 test fixes, 1 lost to the apt hang) plus one re-trigger; the
   6-cycle limit was reached, so the geom issue was recorded instead of fixed. The token can't cancel or dispatch runs
   (HTTP 403): re-trigger by pushing a change under gui.yml's paths. Job logs are readable only after the whole run ends.
+
+### 2026-12-28 — P14: Crash fixes, batch 1 — done
+- Done:
+  - P13 found no crashes; P14 traced its 5 GTK criticals (gretl sources fetched to build/gretl):
+    - **Tools > Preferences (both phases)** — port bug: the Editor tab's style sampler is
+      `create_sample_source()` (textbuf.c), which returns NULL when gtksourceview has no "gretl" language, and
+      `gretl.lang` was missing from the root image (docs/gaps.md G3). Fixed: `scripts/gui-link.sh` builds
+      gui/mklang.o, links it for Node like tests/nistcheck (`$BLD/mklang.js`), runs it and stages
+      `gretl.lang` (1240 lines). The script editor now gets gretl syntax highlighting; gap closed.
+    - **Add > Observation range dummy, Variable > Edit attributes, Add > Index variable** — only in phase
+      "nodata", under menus that are greyed out without data: the probe's superset (P13 limit 1), not
+      reachable by a user (e.g. obs_spinbox() makes no second spin button when t1 = t2 = 0). Fixed the probe:
+      `list_shell()` in runtime/gw-test.c now reports an item as S only if every menu above it is sensitive.
+  - Help > Check for updates did nothing (native gretl also ignores the failed request offline):
+    `patches/gretl/0017-web-update-check-message.patch` (#ifdef __EMSCRIPTEN__, gui/update.c) shows the running
+    version and says reloading the page gives the latest one.
+- State: gui run **52389181221** all green: **266 reachable items (nodata + data), 0 WARN, 0 crashes, 0 hangs**;
+  Preferences OK in both phases; Check for updates opens "gretl: information". Engine run 52389181213 (triggered
+  by the patch) green.
+- Next step: **P14b** (added to ROADMAP.md as the repeat P14 allows): extend tests/gui-menus.mjs to a model
+  window's menus (run OLS on data9-7 through the probe, then walk that window's menu bar — `menus` already lists
+  every visible window with a menu bar) and to pressing OK in dialogs with their defaults; fix `geom` for
+  first-level popup items (bogus y 23539107 for Help > User's guide, P13 limit 3). Owner may instead go to P15.
+- Blockers / owner needed: whether P14b runs before P15 (owner testing) or is skipped — ROADMAP has P15 after P14.
+- Found, not fixed: the Codespace's bubblewrap sandbox still can't create namespaces (commands ran unsandboxed).
+- Notes: 1 CI cycle. The GUI run took ~18 min last time but ~10 min now (caches warm). Menu-test results:
+  `gh run download <id> -R webgretl/gretl-web -p 'gui-menus-*'`, then grep `^WARN|^CRASH|^HANG|^SUMMARY`.
