@@ -5,6 +5,8 @@
 //  3. Help > User's guide: the manual isn't installed, so gretl (patch 0015) opens the online copy through
 //     gretl_fork() -> gw_open() -> the page, which records it in window.gwOpened. Real clicks on the menu (P13:
 //     the windows covering gretl's main window are closed first; the probe runtime/gw-test.c gives positions).
+//     P14b: the real clicks must work; if they fail where gretl placed its window, they are tried again with the
+//     window moved to the left edge (the Help popup near the right edge of the display, docs/gaps.md).
 // Screenshot: $GW/t/gui-stubs.png. Exit code 0 = pass.
 import fs from 'fs';
 import { start, sleep, T } from './gui-probe.mjs';
