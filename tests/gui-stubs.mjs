@@ -68,6 +68,16 @@ for (const pos of [null, [0, 40]]) {
   if (opened.length) break;
 }
 const clicked = opened.length > 0;
+if (!clicked) { // P14b diagnosis: open the top menus with real clicks; how did GTK size each popup?
+  for (const m of ['File', 'Tools', 'Data', 'View', 'Help']) {
+    await b.page.keyboard.press('Escape'); await sleep(400);
+    const g = await b.geom('main|' + m); if (!g) { console.log(`popup ${m}: menu-bar item not shown`); continue; }
+    await b.page.mouse.click(g.x + Math.min(30, g.w / 2), g.y + g.h / 2); await sleep(800);
+    const first = (await b.menus()).find((i) => i.path.startsWith(`main|${m}|`) && i.path.split('|').length === 3);
+    console.log(`popup ${m}: ${await b.probe('popupinfo main|' + m)}; first item ${first && first.path.slice(5)}: ${first ? await b.probe('geom ' + first.path) : '-'}`);
+  }
+  await b.page.keyboard.press('Escape');
+}
 if (!opened.length) { // the click or the handler? the same item activated through the probe
   await b.shot('gui-stubs-menu-click');
   console.log('probe: ' + await b.probe('activate ' + guide.path));

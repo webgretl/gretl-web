@@ -19,7 +19,8 @@
  * geom answers "notready <x> <y> (item <w>x<h>, screen <W>x<H>)" when the item lies outside the display (P13 saw
  * y = 23539107 for Help > User's guide: see docs/gaps.md, menus near the right edge); the caller asks again.
  *   move <x> <y>         -> "moved"; moves gretl's main window (gtk_window_move)
- *   menuinfo <path>      -> the preferred widths of a submenu and its items, toggle sizes, images (diagnosis) (P14b: entry, ok, minibuf, close <title>)
+ *   menuinfo <path>      -> the preferred widths of a submenu and its items, toggle sizes, images (diagnosis)
+ *   popupinfo <path>     -> allocation and window size of an open popup menu, monitor geometry/workarea (diagnosis) (P14b: entry, ok, minibuf, close <title>)
  * Labels have their mnemonic underscores removed. Not used by the page itself. */
 #include <stdio.h>
 #include <string.h>
@@ -345,6 +346,35 @@ void gw_test (const char *command)
                 g_free(lab);
             }
             g_list_free(items);
+        } else {
+            g_string_append(out, "notfound");
+        }
+    } else if (g_str_has_prefix(command, "popupinfo ")) {
+        /* P14b: how GTK sized and placed an open popup menu, and the monitor it measured against */
+        GtkWidget *mi = find_item(command + 10), *sub = mi != NULL ? gtk_menu_item_get_submenu(GTK_MENU_ITEM(mi)) : NULL;
+        GtkWidget *top = sub != NULL ? gtk_widget_get_toplevel(sub) : NULL;
+
+        if (sub != NULL && top != NULL) {
+            GtkAllocation a, ta;
+            GdkRectangle geo, wa;
+            GdkWindow *gw = gtk_widget_get_window(top);
+            GdkMonitor *mon = gdk_display_get_monitor_at_window(gdk_display_get_default(),
+                                                                gtk_widget_get_window(main_window()));
+            int mh, nh, gx = 0, gy = 0, gwd = 0, ght = 0;
+
+            gtk_widget_get_allocation(sub, &a);
+            gtk_widget_get_allocation(top, &ta);
+            gtk_widget_get_preferred_height(sub, &mh, &nh);
+            if (gw != NULL) {
+                gdk_window_get_geometry(gw, &gx, &gy, &gwd, &ght);
+            }
+            gdk_monitor_get_geometry(mon, &geo);
+            gdk_monitor_get_workarea(mon, &wa);
+            g_string_printf(out, "%s mapped %d: menu alloc %d,%d %dx%d (height %d/%d), window alloc %dx%d, "
+                            "gdk %d,%d %dx%d; monitor %d,%d %dx%d, workarea %d,%d %dx%d",
+                            command + 10, gtk_widget_get_mapped(sub), a.x, a.y, a.width, a.height, mh, nh,
+                            ta.width, ta.height, gx, gy, gwd, ght, geo.x, geo.y, geo.width, geo.height,
+                            wa.x, wa.y, wa.width, wa.height);
         } else {
             g_string_append(out, "notfound");
         }
