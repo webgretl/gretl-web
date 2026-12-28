@@ -70,6 +70,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P10 | Stubs | `foreign` (R/Python/Octave/Stata/Ox/Julia), X-13/TRAMO, LaTeX, printing and mail fail gracefully with a clear message. URLs and manuals open via `window.open`. All recorded in `docs/gaps.md` | G3 | done |
 | P11 | Clipboard | Text copied in gretl (output tables, model results) reaches the system clipboard | G3 | done |
 | P12 | Files and persistence | gretl's `share/` is packed as a read-only image; "Open from computer" and "My files" buttons work; user files and settings persist in IndexedDB | G3 | done |
+| P12b | Browser file picker | File > Open data > User file (and gretl's other "open" dialogs) show the browser's file picker instead of GTK's file dialog; the chosen file goes back to gretl; tested whether the picker opens after the round trip through the worker, fallback described (added by the owner, 2026-12-28) | P12 | doing |
 | P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P4 | todo |
 | P14 | Crash fixes, batch 1 | Crashes from P13 fixed. Repeat as P14b… as needed | P13 | todo |
 | P15 [owner] | Owner testing | Owner uses the GUI for real workflows and lists problems in `docs/feedback.md` | P14 | todo |

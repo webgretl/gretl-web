@@ -158,6 +158,9 @@ jobs:
         if: always()
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-clipboard.mjs 2>&1 | tee gw/gui-clipboard.out; exit ${PIPESTATUS[0]}
+      - name: Browser file picker (P12b)
+        if: success() || failure()
+        run: gw/node25/node_modules/node/bin/node tests/gui-picker.mjs 2>&1 | tee gw/gui-picker.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
@@ -169,7 +172,8 @@ jobs:
             echo "### files and persistence"; echo '```'; tail -30 gw/gui-files.out 2>/dev/null || true; echo '```'
             echo "### plot"; echo '```'; tail -30 gw/gui-plot.out 2>/dev/null || true; echo '```'
             echo "### stubs and links"; echo '```'; tail -30 gw/gui-stubs.out 2>/dev/null || true; echo '```'
-            echo "### clipboard"; echo '```'; tail -30 gw/gui-clipboard.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### clipboard"; echo '```'; tail -30 gw/gui-clipboard.out 2>/dev/null || true; echo '```'
+            echo "### file picker"; echo '```'; tail -30 gw/gui-picker.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -187,6 +191,7 @@ jobs:
             gw/t/gui-plot*.png
             gw/t/gui-stubs*.png
             gw/t/gui-clipboard.png
+            gw/t/gui-picker*.png
             gw/t/callcheck/*.txt
             gw/t/callcheck/callbacks.json
             gw/t/callcheck/facts.jsonl.gz
@@ -196,4 +201,42 @@ jobs:
         with:
           name: gui-site
           path: gw/gui-out
+          retention-days: 30
+
+  menus:
+    # P13: every main-window menu item, with and without data (tests/gui-menus.mjs), on the site built above,
+    # in 4 parallel shards. Crashes are findings (listed in the summary), not a failure of this job.
+    needs: gui-compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: gui-site
+          path: gw/gui-out
+      - name: Set up (the port's test driver, node and puppeteer-core)
+        run: |
+          . vendor/VERSIONS
+          git init -q gw/port && git -C gw/port fetch -q --depth 1 "$GIMP_PORT_REPO" "$GIMP_PORT_COMMIT" && git -C gw/port checkout -q FETCH_HEAD
+          npm install -s --prefix gw/node25 "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
+      - name: Menu test, shard ${{ matrix.shard }}
+        run: gw/node25/node_modules/node/bin/node tests/gui-menus.mjs ${{ matrix.shard }} 4 > gw/gui-menus.out 2>&1; s=$?; tail -5 gw/gui-menus.out; exit $s
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### menu test, shard ${{ matrix.shard }}"; echo '```'; grep -v '^OK|' gw/t/gui-menus-${{ matrix.shard }}.txt 2>/dev/null | cut -c1-400 || true
+            tail -3 gw/gui-menus.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gui-menus-${{ matrix.shard }}
+          path: |
+            gw/t/gui-menus-*.txt
+            gw/t/gui-menus-*.png
+            gw/t/gui-menus-*.log
           retention-days: 30

@@ -5,6 +5,8 @@
  *                 a file dropped on the page), exactly as if it had been dropped on gretl's main window:
  *                 gretl's mdata_handle_drag() ends with the same two calls (data, script, session,
  *                 database or function package, by file type).
+ *   picked <path> / pickcancel -   the answer to gw_pick_file() (P12b, below).
+ *   test <command>  the menu test's probe (runtime/gw-test.c, P13).
  *
  * P10: requests from gretl to the page, the other way. gretl's gretl_fork() (patch 0015) calls gw_open()
  * for a URL or file it would hand to a web browser, PDF viewer or xdg-open. gw_open() writes the request
@@ -28,21 +30,33 @@ void set_tryfile (const char *fname);                 /* gui/gretl.c */
 gboolean open_tryfile (gboolean startup, gboolean dnd);
 
 void gw_app_request (const char *what, const char *arg);
+void gw_test (const char *command);                    /* runtime/gw-test.c */
+static void pick_answer (const char *path);
 
 void gw_app_request (const char *what, const char *arg)
 {
-    if (what == NULL || arg == NULL || *arg == '\0') {
+    if (what == NULL || arg == NULL) {
         return;
     }
-    if (strcmp(what, "open") == 0) {
+    if (strcmp(what, "pickcancel") == 0) {
+        pick_answer(NULL);
+    } else if (*arg == '\0') {
+        return;
+    } else if (strcmp(what, "open") == 0) {
         set_tryfile(arg);
         open_tryfile(FALSE, TRUE);
+    } else if (strcmp(what, "picked") == 0) {
+        pick_answer(arg);
+    } else if (strcmp(what, "test") == 0) {
+        gw_test(arg);
     }
 }
 
 int gw_open (const char *target);
+int gw_page_request (const char *what, const char *arg);
+gchar *gw_pick_file (void);
 
-static int gw_page_request (const char *what, const char *arg)
+int gw_page_request (const char *what, const char *arg)
 {
     static int seq;
     gchar *path;
@@ -81,6 +95,44 @@ int gw_open (const char *target)
     }
     g_free(path);
     return err;
+}
+
+/* P12b: the browser's file picker for gretl's "open" dialogs (patch 0016, gui/fileselect.c). The page
+ * shows the picker on the request "pick", copies the chosen file into gretl's working directory and
+ * answers "picked <path>", or "pickcancel". Until then this waits in a nested main loop, as
+ * gtk_dialog_run() does. If a browser never reports a cancelled picker (no "cancel" event), the next
+ * open dialog counts the pending one as cancelled, so gretl's open dialogs keep working. */
+struct pick {
+    GMainLoop *loop;
+    gchar *path;
+};
+static struct pick *pending;
+
+static void pick_answer (const char *path)
+{
+    if (pending != NULL) {
+        pending->path = g_strdup(path);
+        g_main_loop_quit(pending->loop);
+        pending = NULL;
+    }
+}
+
+gchar *gw_pick_file (void)
+{
+    struct pick p = { NULL, NULL };
+
+    pick_answer(NULL);
+    if (gw_page_request("pick", "") != 0) {
+        return NULL;
+    }
+    p.loop = g_main_loop_new(NULL, FALSE);
+    pending = &p;
+    g_main_loop_run(p.loop);
+    if (pending == &p) {
+        pending = NULL;
+    }
+    g_main_loop_unref(p.loop);
+    return p.path;
 }
 
 /* P11: the clipboard (see the top of this file) */

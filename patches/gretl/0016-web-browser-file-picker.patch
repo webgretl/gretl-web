@@ -1,0 +1,61 @@
+gui: under Emscripten, gretl's "open" file dialogs use the browser's file picker.
+
+Why: in the browser the user's files are on their own computer. GTK's file dialog only sees
+gretl's virtual file system, so File > Open data > User file, Open script, Open session, Append
+data, Install function package from a local file and the like could not reach them; the user had
+to know about the page's "Open from computer" button instead.
+
+Fix: under __EMSCRIPTEN__, gtk_file_selector() (fileselect.c), for an open action with no
+explicit start directory, calls gw_pick_file() (gretl-web's runtime, runtime/gw-app.c) instead of
+running a GtkFileChooserDialog. gw_pick_file() asks the page to show the browser's picker and
+waits in a nested main loop, as gtk_dialog_run() does, until the page has copied the chosen file
+into gretl's working directory; it returns the path (or NULL on cancel), which goes to gretl's
+own file_selector_process_result(), so every action keeps its own handling. Open dialogs with a
+start directory inside gretl's files (an add-on's examples), folder choosers and save dialogs
+keep GTK's dialog. Other platforms are unchanged. Generated against gretl 2118d7a.
+
+diff --git a/gui/fileselect.c b/gui/fileselect.c
+index e73a93b..aa262e1 100644
+--- a/gui/fileselect.c
++++ b/gui/fileselect.c
+@@ -42,6 +42,11 @@
+ #include <sys/stat.h>
+ #include <unistd.h>
+ 
++#ifdef __EMSCRIPTEN__
++/* gretl-web's runtime (runtime/gw-app.c): the browser's file picker */
++gchar *gw_pick_file (void);
++#endif
++
+ #ifdef G_OS_WIN32
+ # include "gretlwin32.h"
+ #endif
+@@ -1429,6 +1434,28 @@ static void gtk_file_selector (int action, FselDataSrc src,
+     }
+ #endif
+ 
++#ifdef __EMSCRIPTEN__
++    if (fsel_action == GTK_FILE_CHOOSER_ACTION_OPEN && action < END_OPEN &&
++	dirname == NULL) {
++	/* In the browser the user's files are on their computer, which GTK's
++	   dialog can't see: the browser's own file picker is used instead.
++	   gw_pick_file() waits, as gtk_dialog_run() does, until the page has
++	   copied the chosen file into gretl's working directory, and returns
++	   its path, or NULL on cancel. (A start directory inside gretl's own
++	   files, as for an add-on's examples, keeps GTK's dialog.) */
++	gchar *fname = gw_pick_file();
++
++	g_free(title);
++	if (fname != NULL) {
++	    file_selector_process_result(fname, action, src, data);
++	    g_free(fname);
++	} else {
++	    maybe_set_fsel_status(action, src, data, GRETL_CANCEL);
++	}
++	return;
++    }
++#endif
++
+     if (parent == NULL) {
+ 	/* by default the file selector is parented by the
+ 	   gretl main window */

@@ -1,0 +1,239 @@
+/* P13: a probe for the menu test (tests/gui-menus.mjs). The page sends "test <command>" (runtime/gw-app.c,
+ * gw_app_request) and gets the answer as the request "test\n<answer>" (gw_page_request), which page.js
+ * collects in window.gwTest. It reads GTK's widgets, so the test can name every menu item and window
+ * (titles don't reach the page's display list reliably) and click real coordinates. Commands:
+ *   ping                 -> "pong" (gretl's main loop is alive)
+ *   menus                -> one line per menu item of every visible window with a menu bar:
+ *                           "<S|I|M>|<window>|<label>|<label>..." (S sensitive item, I insensitive, M submenu);
+ *                           <window> is "main" for gretl's main window, else the window's title
+ *   activate <path>      -> "activated <path>" or "notfound <path>"; then, on an idle, the item is activated
+ *                           as if clicked (same path syntax as above, without the first field)
+ *   geom <path>          -> "geom <x> <y> <w> <h>" of the item in screen (page) pixels, "notfound" if not shown
+ *   wins                 -> one line per visible top-level window: "<main|modal|window>|<title>"
+ *   close                -> asks every visible window but the main one to close (as its close button does)
+ * Labels have their mnemonic underscores removed. Not used by the page itself. */
+#include <string.h>
+#include <gtk/gtk.h>
+
+int gw_page_request (const char *what, const char *arg);   /* runtime/gw-app.c */
+void gw_test (const char *command);
+
+extern void *mdata;   /* gretl's windata_t *mdata (gui/gretl.c); its first member is the main GtkWindow */
+
+static GtkWidget *main_window (void)
+{
+    return mdata != NULL ? *(GtkWidget **) mdata : NULL;
+}
+
+static void reply (GString *s)
+{
+    gw_page_request("test", s->len ? s->str : "-");
+    g_string_free(s, TRUE);
+}
+
+static GtkWidget *find_menubar (GtkWidget *w)
+{
+    GtkWidget *found = NULL;
+    GList *l, *kids;
+
+    if (GTK_IS_MENU_BAR(w)) {
+        return w;
+    }
+    if (!GTK_IS_CONTAINER(w) || GTK_IS_MENU_ITEM(w)) {
+        return NULL;
+    }
+    kids = gtk_container_get_children(GTK_CONTAINER(w));
+    for (l = kids; l != NULL && found == NULL; l = l->next) {
+        found = find_menubar(l->data);
+    }
+    g_list_free(kids);
+    return found;
+}
+
+static gchar *item_label (GtkWidget *item, int i)
+{
+    const gchar *s = gtk_menu_item_get_label(GTK_MENU_ITEM(item));
+    GString *g = g_string_new(NULL);
+
+    if (s == NULL || *s == '\0') {
+        g_string_printf(g, "#%d", i);
+    } else {
+        for (; *s; s++) {
+            if (*s == '_' && s[1] == '_') {
+                g_string_append_c(g, '_'); s++;
+            } else if (*s != '_' && *s != '|' && *s != '\n') {
+                g_string_append_c(g, *s);
+            }
+        }
+    }
+    return g_string_free(g, FALSE);
+}
+
+static const char *window_name (GtkWidget *win)
+{
+    const char *t;
+
+    if (win == main_window()) {
+        return "main";
+    }
+    t = gtk_window_get_title(GTK_WINDOW(win));
+    return t != NULL && *t ? t : "?";
+}
+
+/* the menu items of a menu shell that a user can see (no separators, no hidden items) */
+static GList *items_of (GtkWidget *shell)
+{
+    GList *l, *kids = gtk_container_get_children(GTK_CONTAINER(shell)), *out = NULL;
+
+    for (l = kids; l != NULL; l = l->next) {
+        if (GTK_IS_MENU_ITEM(l->data) && !GTK_IS_SEPARATOR_MENU_ITEM(l->data) &&
+            !GTK_IS_TEAROFF_MENU_ITEM(l->data) && gtk_widget_get_visible(l->data)) {
+            out = g_list_append(out, l->data);
+        }
+    }
+    g_list_free(kids);
+    return out;
+}
+
+static void list_shell (GString *out, GtkWidget *shell, const char *prefix, int depth)
+{
+    GList *l, *items = items_of(shell);
+    int i = 0;
+
+    for (l = items; l != NULL; l = l->next, i++) {
+        GtkWidget *item = l->data, *sub = gtk_menu_item_get_submenu(GTK_MENU_ITEM(item));
+        gchar *lab = item_label(item, i), *path = g_strdup_printf("%s|%s", prefix, lab);
+
+        g_string_append_printf(out, "%c|%s\n", sub ? 'M' : gtk_widget_is_sensitive(item) ? 'S' : 'I', path);
+        if (sub != NULL && depth < 6) {
+            list_shell(out, sub, path, depth + 1);
+        }
+        g_free(lab);
+        g_free(path);
+    }
+    g_list_free(items);
+}
+
+static GList *visible_windows (void)
+{
+    GList *l, *all = gtk_window_list_toplevels(), *out = NULL;
+
+    for (l = all; l != NULL; l = l->next) {
+        if (gtk_widget_get_visible(l->data) &&
+            gtk_window_get_window_type(GTK_WINDOW(l->data)) == GTK_WINDOW_TOPLEVEL) {
+            out = g_list_append(out, l->data);
+        }
+    }
+    g_list_free(all);
+    return out;
+}
+
+/* path: "<window>|<label>|<label>..." */
+static GtkWidget *find_item (const char *path)
+{
+    gchar **parts = g_strsplit(path, "|", -1);
+    GList *l, *wins = visible_windows();
+    GtkWidget *shell = NULL, *found = NULL;
+    int k;
+
+    for (l = wins; l != NULL && shell == NULL; l = l->next) {
+        if (parts[0] != NULL && strcmp(window_name(l->data), parts[0]) == 0) {
+            shell = find_menubar(l->data);
+        }
+    }
+    g_list_free(wins);
+    for (k = 1; shell != NULL && parts[k] != NULL; k++) {
+        GList *m, *items = items_of(shell);
+        int i = 0;
+
+        found = NULL;
+        for (m = items; m != NULL && found == NULL; m = m->next, i++) {
+            gchar *lab = item_label(m->data, i);
+
+            if (strcmp(lab, parts[k]) == 0) {
+                found = m->data;
+            }
+            g_free(lab);
+        }
+        g_list_free(items);
+        shell = (found != NULL && parts[k + 1] != NULL) ? gtk_menu_item_get_submenu(GTK_MENU_ITEM(found)) : NULL;
+        if (parts[k + 1] != NULL) {
+            found = NULL;
+        }
+    }
+    g_strfreev(parts);
+    return found;
+}
+
+static gboolean activate_later (gpointer item)
+{
+    gtk_menu_item_activate(GTK_MENU_ITEM(item));
+    g_object_unref(item);
+    return G_SOURCE_REMOVE;
+}
+
+void gw_test (const char *command)
+{
+    GString *out = g_string_new(NULL);
+    GList *l, *wins;
+
+    if (strcmp(command, "ping") == 0) {
+        g_string_append(out, "pong");
+    } else if (strcmp(command, "menus") == 0) {
+        wins = visible_windows();
+        for (l = wins; l != NULL; l = l->next) {
+            GtkWidget *bar = find_menubar(l->data);
+
+            if (bar != NULL) {
+                list_shell(out, bar, window_name(l->data), 0);
+            }
+        }
+        g_list_free(wins);
+    } else if (g_str_has_prefix(command, "activate ")) {
+        GtkWidget *item = find_item(command + 9);
+
+        if (item != NULL && gtk_menu_item_get_submenu(GTK_MENU_ITEM(item)) == NULL) {
+            g_string_printf(out, "activated %s", command + 9);
+            g_idle_add(activate_later, g_object_ref(item));
+        } else {
+            g_string_printf(out, "notfound %s", command + 9);
+        }
+    } else if (g_str_has_prefix(command, "geom ")) {
+        GtkWidget *item = find_item(command + 5), *top;
+        GtkAllocation a;
+        int x, y, ox, oy;
+
+        if (item != NULL && gtk_widget_get_mapped(item) && (top = gtk_widget_get_toplevel(item)) != NULL &&
+            gtk_widget_get_window(top) != NULL &&
+            gtk_widget_translate_coordinates(item, top, 0, 0, &x, &y)) {
+            gtk_widget_get_allocation(item, &a);
+            gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy);
+            g_string_printf(out, "geom %d %d %d %d", ox + x, oy + y, a.width, a.height);
+        } else {
+            g_string_append(out, "notfound");
+        }
+    } else if (strcmp(command, "wins") == 0) {
+        wins = visible_windows();
+        for (l = wins; l != NULL; l = l->next) {
+            g_string_append_printf(out, "%s|%s\n", l->data == main_window() ? "main" :
+                                   gtk_window_get_modal(l->data) ? "modal" : "window",
+                                   gtk_window_get_title(l->data) ? gtk_window_get_title(l->data) : "");
+        }
+        g_list_free(wins);
+    } else if (strcmp(command, "close") == 0) {
+        int n = 0;
+
+        wins = visible_windows();
+        for (l = wins; l != NULL; l = l->next) {
+            if (l->data != main_window()) {
+                gtk_window_close(l->data);
+                n++;
+            }
+        }
+        g_list_free(wins);
+        g_string_printf(out, "closed %d", n);
+    } else {
+        g_string_printf(out, "unknown %s", command);
+    }
+    reply(out);
+}

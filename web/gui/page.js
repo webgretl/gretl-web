@@ -98,6 +98,7 @@
   let gretl = null, poll;
   const waiting = [];
   const request = (what, arg) => { if (gretl) gretl.event({ type: 79, text: what + '\n' + arg }); };
+  window.gwRequest = request; // for the tests (P13: "test <command>", runtime/gw-test.c)
   const start = () => {
     say('Starting gretl…'); $('prog').removeAttribute('value'); $('again').hidden = true;
     gretl = kernel.run(['/usr/bin/gretl']);
@@ -130,8 +131,30 @@
     }
     screen.focus({ preventScroll: true });
   };
-  $('open').onclick = () => $('pick').click();
-  $('pick').onchange = () => { bring([...$('pick').files]); $('pick').value = ''; };
+  // P12b: gretl's own "open" dialogs (File > Open data > User file…, Open script, Append data, …) use the same
+  // browser file picker (patch 0016, runtime/gw-app.c gw_pick_file()). gretl waits for the answer: the file
+  // is copied into its working directory and its path sent back ("picked"), or "pickcancel".
+  let picking = false; // gretl is waiting for a file
+  const answer = async (f) => {
+    picking = false;
+    if (!f) { request('pickcancel', ''); return; }
+    const path = WORK + '/' + safe(f.name);
+    kernel.writeFile(path, new Uint8Array(await f.arrayBuffer()));
+    request('picked', path);
+    screen.focus({ preventScroll: true });
+  };
+  const pick = () => { // a browser shows its file picker only shortly after a click or key press
+    picking = true; window.gwPicks = (window.gwPicks || 0) + 1;
+    const p = $('pick'); p.multiple = false;
+    try { if (p.showPicker) p.showPicker(); else p.click(); } catch (e) {
+      toast('gretl wants to open a file from your computer.', 'Choose file…', () => { picking = true; p.click(); },
+        () => { if (picking) answer(null); });
+      picking = 'toast';
+    }
+  };
+  $('open').onclick = () => { if (picking) answer(null); $('pick').multiple = true; $('pick').click(); };
+  $('pick').onchange = () => { const fs = [...$('pick').files]; $('pick').value = ''; if (picking) answer(fs[0]); else bring(fs); };
+  $('pick').addEventListener('cancel', () => { if (picking) answer(null); });
   let depth = 0;
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; $('drop').hidden = false; } });
@@ -147,13 +170,16 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
   let toastTimer;
-  const toast = (text, action, run) => {
+  let toastClosed = null; // a notice that waits for an answer (P12b): called if it goes away unanswered
+  const toast = (text, action, run, onClose) => {
     const t = $('toast'), s = document.createElement('span'); s.textContent = text; t.replaceChildren(s);
-    if (action) {
-      const b = Object.assign(document.createElement('button'), { className: 'act', textContent: action, onclick: () => { t.hidden = true; run(); screen.focus({ preventScroll: true }); } });
-      t.append(b);
-    }
-    t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 12000);
+    const gone = toastClosed; toastClosed = null; if (gone) gone();
+    const button = (label, f, title) => Object.assign(document.createElement('button'), { className: 'act', textContent: label, title: title || '',
+      onclick: () => { toastClosed = null; t.hidden = true; f(); screen.focus({ preventScroll: true }); } });
+    if (action) t.append(button(action, run));
+    clearTimeout(toastTimer); t.hidden = false;
+    if (onClose) { toastClosed = onClose; t.append(button('✕', onClose, 'Cancel')); } // stays until answered
+    else toastTimer = setTimeout(() => { t.hidden = true; }, 12000);
   };
   const own = () => [...kernel.files.values()].filter((f) => f.op === 'write' && visible(f.path) && f.d.length)
     .sort((a, b) => a.path.localeCompare(b.path));
@@ -164,11 +190,13 @@
       : 'Nothing here yet. Files you open from your computer, and files you save in gretl, appear here to download.';
     for (const f of files) {
       const li = document.createElement('li'), n = document.createElement('span'), s = document.createElement('small'),
-        g = document.createElement('button'), x = document.createElement('button');
+        o = document.createElement('button'), g = document.createElement('button'), x = document.createElement('button');
       n.textContent = n.title = f.path.slice(HOME.length + 1); s.textContent = size(f.d.length);
-      g.className = x.className = 'act'; g.textContent = 'Download'; g.onclick = () => save(f.path);
+      o.className = g.className = x.className = 'act'; g.textContent = 'Download'; g.onclick = () => save(f.path);
+      o.textContent = 'Open'; o.title = 'Open in gretl'; // gretl's open dialogs show your computer's files (P12b)
+      o.onclick = () => { $('files').hidden = true; if (picking) answer(null); request('open', f.path); screen.focus({ preventScroll: true }); };
       x.textContent = '✕'; x.title = 'Delete'; x.onclick = () => { kernel.fsOp(null, { k: 'fs', op: 'unlink', path: f.path }); list(); };
-      li.append(n, s, g, x); ul.append(li);
+      li.append(n, s, o, g, x); ul.append(li);
     }
     box.replaceChildren(p, ul);
     if (store) {
@@ -232,6 +260,8 @@
     const req = new TextDecoder().decode(o.d), nl = req.indexOf('\n');
     const what = nl < 0 ? req : req.slice(0, nl), arg = nl < 0 ? '' : req.slice(nl + 1);
     if (what === 'clip') { toClipboard(arg); return; }
+    if (what === 'pick') { pick(); return; }
+    if (what === 'test') { (window.gwTest = window.gwTest || []).push(arg); return; }
     window.gwOpened.push(what + ' ' + arg);
     const dl = /^https:\/\/downloads\.sourceforge\.net\/project\/gretl\/manual\/([^/?]+)$/.exec(arg);
     if (what === 'url' && dl) { // a manual that is only offered as a download (helpfiles.c web_manual_url())
