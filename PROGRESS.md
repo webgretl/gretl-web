@@ -899,6 +899,6 @@ concrete: file names, commands, error messages, commit hashes.
   (GDestroyNotify, g_idle/timeout, sort/compare functions) weren't checked; curl/gnuplot weren't either
   (gnuplot's own function pointers run fine in the P8 test, which exercises only pngcairo).
 - Next step unchanged: **P9**.
-- Notes: 1 CI cycle. The scan script lives only in this session's notes (above); if more gtksourceview traps
-  show up, a proper fix is running gui-callcheck's typescan over gtksourceview's sources (proposed as part of
+- Notes: 1 CI cycle. The scan was an ad-hoc script (not committed): regex over g_signal_connect* calls, handler
+  parameter counts vs. the class-struct signal types. If more gtksourceview traps show up, a proper fix is running gui-callcheck's typescan over gtksourceview's sources (proposed as part of
   P13 follow-ups).
