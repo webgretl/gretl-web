@@ -31,7 +31,8 @@ L=$(pkg-config --static --libs gtk+-3.0 gmodule-2.0 gtksourceview-4 cairo-pdf li
 # gtksourceview registers its GResource (gtksourcecompletion.ui) only from a constructor in
 # gtksourceview-gresources.o, which nothing references: a static link drops it ("resource ... does not
 # exist" when the completion is created). -u pulls the object in; its constructor then runs at start-up.
-KEEP="-Wl,--undefined=gtksourceview_gresources_get_resource"
+# (glib-compile-resources names it after the XML file: gtksourceview.gresource.xml -> gtksourceview_*)
+KEEP="-Wl,--undefined=gtksourceview_get_resource"
 s=$(date +%s)
 GW_MEM=128MB LOPT="-O1 --profiling-funcs" gw_link "$G/app.js" "$NS/gw-progs.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi $KEEP \
@@ -43,9 +44,11 @@ if [ -n "$link_failed" ]; then
 fi
 ls -l "$G"/app.* | awk '{print $5, $9}'
 # resources registered only by constructors must be in the module (names kept by --profiling-funcs)
-for f in gtksourceview_gresources_get_resource; do
+for f in gtksourceview_get_resource; do
   grep -aq "$f" "$G/app.wasm" || { echo "FAIL: $f not linked (GResource would be missing)"; exit 1; }
 done
+# ... and the bundle's data: the file name occurs in the code (the path asked for) and in the bundle
+[ "$(grep -ao 'gtksourcecompletion\.ui' "$G/app.wasm" | wc -l)" -ge 2 ] || { echo "FAIL: gtksourceview GResource data not linked"; exit 1; }
 
 # --- root image (layout as the port's build-test.sh, plus gretl's tree under /gretl = its --prefix)
 { rm -rf "$S"; mkdir -p "$S"/{usr/share/fonts,etc,home/user/.config,tmp,usr/share/glib-2.0/schemas,usr/share/icons,usr/bin}
