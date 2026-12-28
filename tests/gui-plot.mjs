@@ -14,7 +14,7 @@ const wins = (b) => b.page.evaluate(() => k.display.wins.filter(w => w.visible &
 const PNG = '/home/user/.gretl/gretltmp.png';
 
 const dir = fs.mkdtempSync(T + '/plot-'), INP = dir + '/gw-plot.inp';
-fs.writeFileSync(INP, 'nulldata 20\nseries x = index\nseries y = x^2 / 10\ngnuplot y x\n');
+fs.writeFileSync(INP, 'nulldata 20\nseries x = index\nseries y = x^2 / 10\n# a script runs in batch mode: without --output=display gretl only writes a .plt file\ngnuplot y x --output=display\n');
 
 const b = await boot(GW + '/gui-out', 'index.html', { w: 1024, h: 768, log: false });
 await ready(b);
