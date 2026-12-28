@@ -22,10 +22,10 @@ await ready(b);
 
 // 1. Help > User's guide
 // (from the keyboard, Alt+H and Down only highlight "Help"; its menu opens with a click. In a 1024x768 page the
-// main window's "Help" is at (+517, +61) from its corner (screenshot of run 52225450170).) U picks "User's guide".
+// main window's "Help" is at (+543, +84) from its corner, shadow included (runs 52225450170, 52226181685).) U picks "User's guide".
 const mw = (await wins(b)).sort((p, q) => q.w * q.h - p.w * p.h)[0];
 console.log('main window: ' + JSON.stringify(mw));
-await b.page.mouse.click(mw.x + 517, mw.y + 61); await sleep(1500);
+await b.page.mouse.click(mw.x + 543, mw.y + 84); await sleep(1500);
 await b.page.screenshot({ path: T + '/gui-stubs-menu.png' });
 await b.page.keyboard.press('u');
 let opened = [];
