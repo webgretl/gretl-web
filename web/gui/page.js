@@ -1,0 +1,209 @@
+// The page around gretl's GUI (P12): loading, files to and from the computer, persistence.
+// Adapted from the GIMP port's web/app.js (its loader, IndexedDB store, "My files" list and file hand-over);
+// gretl-specific: which files are kept, and "open" goes to gretl's own drop handler (runtime/gw-app.c).
+'use strict';
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const HOME = '/home/user', WORK = HOME + '/gretl';   // gretl's working directory (gretl_workdir)
+  const say = (t) => { $('msg').textContent = t; };
+
+  // ---- Mac Ctrl+click = right-click (owner request, 2026-12-28). The port's gw-display.js sends it to GTK as
+  // button 1 + Control, which toggles the selection, and gretl's right_click() only accepts Ctrl+button 1 on
+  // __APPLE__ builds. So, on a Mac, a primary-button press with Ctrl (and without Cmd) is re-sent to the
+  // display as a plain button-3 press. Cmd+click is untouched (gw-display maps Cmd to Control = multi-select).
+  // The release needs no remap: the display releases whatever buttons it holds. ?mac=1 / ?mac=0 overrides
+  // the platform test (for testing on other systems).
+  (() => {
+    const q = new URLSearchParams(location.search).get('mac');
+    const isMac = q ? q === '1' : /Mac|iPhone|iPad/.test(navigator.platform || '');
+    if (!isMac) return;
+    window.addEventListener('pointerdown', (e) => {
+      if (!e.isTrusted || e.button !== 0 || !e.ctrlKey || e.metaKey || !e.target.closest || !e.target.closest('#s')) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      const init = {}; for (const k of ['bubbles', 'cancelable', 'composed', 'clientX', 'clientY', 'screenX', 'screenY',
+        'pointerId', 'pointerType', 'isPrimary', 'width', 'height', 'pressure', 'tiltX', 'tiltY', 'shiftKey', 'altKey']) init[k] = e[k];
+      e.target.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 2, buttons: 2, ctrlKey: false, metaKey: false }));
+    }, true);
+  })();
+
+  // ---- can this browser run it?
+  if (!('Suspending' in WebAssembly) || !('promising' in WebAssembly)) {
+    say('This browser is too old for gretl: it lacks WebAssembly stack switching (JSPI). Use Chrome or Edge 137, Firefox 153, Safari 27, or newer.');
+    $('prog').hidden = true;
+    return;
+  }
+
+  // ---- download with progress (sizes from Content-Length when the server sends it)
+  let got = 0; const sizes = {};
+  const fetched = async (name) => {
+    const r = await fetch(name);
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    sizes[name] = +r.headers.get('content-length') || 0;
+    const count = r.clone().body.getReader();
+    (async () => {
+      for (let c; !(c = await count.read()).done;) {
+        got += c.value.byteLength; const total = Object.values(sizes).reduce((a, b) => a + b, 0);
+        if (total) $('prog').value = Math.min(1, got / total);
+        say(`Loading gretl… ${(got / 1e6).toFixed(0)}${total ? ' of ' + (total / 1e6).toFixed(0) : ''} MB`);
+      }
+    })().catch(() => {});
+    return r;
+  };
+  let module, image;
+  try {
+    [module, image] = await Promise.all([
+      fetched('app.wasm').then((r) => WebAssembly.compileStreaming(r)),
+      fetched('root.img').then((r) => r.blob()).then((b) => GWeb.openImage(b))]);
+  } catch (e) {
+    console.error(e);
+    say('gretl could not be loaded: ' + e.message);
+    $('again').hidden = false; $('again').onclick = () => location.reload();
+    return;
+  }
+
+  // ---- settings and files survive a reload (this browser only)
+  const store = await (async () => {
+    try {
+      const db = await new Promise((ok, no) => { const r = indexedDB.open('gretl-web', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      const tx = (mode, f) => new Promise((ok, no) => { const t = db.transaction('files', mode), q = f(t.objectStore('files')); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); });
+      return { all: async () => { const [ks, vs] = [await tx('readonly', (s) => s.getAllKeys()), await tx('readonly', (s) => s.getAll())]; return ks.map((k, i) => [k, vs[i]]); },
+        put: (k, v) => tx('readwrite', (s) => s.put(v, k)), del: (k) => tx('readwrite', (s) => s.delete(k)), clear: () => tx('readwrite', (s) => s.clear()) };
+    } catch (e) { return null; }
+  })();
+  // kept: gretl's settings (~/.gretl2rc), its working directory, installed function packages, and the user's
+  // own files elsewhere in the home folder. Not kept: gretl's scratch files (~/.gretl: plots, sessions, pid).
+  const keep = (p) => (p === HOME + '/.gretl2rc' || p.startsWith(WORK + '/') || p.startsWith(HOME + '/.gretl/functions/') ||
+    (p.startsWith(HOME + '/') && !p.slice(HOME.length + 1).startsWith('.'))) && !/(\.tmp|~)$|\/(gretltmp|gpttmp|gptout|gptinp)[^/]*$/.test(p);
+  // what "My files" lists: the visible files in the home folder
+  const visible = (p) => p.startsWith(HOME + '/') && !/\/\./.test(p.slice(HOME.length)) && !/(\.tmp|~)$/.test(p);
+
+  // ---- the machine
+  const screen = $('s');
+  const display = new GWeb.Display(screen);
+  const kernel = new GWeb.Kernel(display, { image, programs: () => ({ js: 'app.js', module }),
+    env: { HOME, USER: 'user', FONTCONFIG_PATH: '/etc/fonts', XDG_DATA_DIRS: '/usr/share', GDK_BACKEND: 'broadway' } });
+  window.k = kernel; // handy in the console, and used by the tests
+  if (store) try { for (const [path, d] of await store.all()) if (keep(path)) kernel.remember({ k: 'fs', op: 'write', path, d, mtime: Date.now() }); } catch (e) { console.warn(e); }
+
+  let gretl = null, poll;
+  const waiting = [];
+  const request = (what, arg) => { if (gretl) gretl.event({ type: 79, text: what + '\n' + arg }); };
+  const start = () => {
+    say('Starting gretl…'); $('prog').removeAttribute('value'); $('again').hidden = true;
+    gretl = kernel.run(['/usr/bin/gretl']);
+    clearInterval(poll);
+    poll = setInterval(() => { // ready: gretl's main window is up
+      if (!display.wins.some((w) => w.visible && w.painted && w.w >= 300 && w.h >= 200)) return;
+      clearInterval(poll); $('boot').hidden = true; $('bar').hidden = false; window.gretlReady = true;
+      screen.focus({ preventScroll: true });
+      for (const f of waiting.splice(0)) request('open', f);
+    }, 100);
+  };
+  kernel.onExit = (p, status) => {
+    if (p !== gretl) return;
+    gretl = null; window.gretlReady = false;
+    for (const x of [...kernel.procs.values()]) kernel.exited(x, 143);
+    flush();
+    $('boot').hidden = false; $('bar').hidden = true; $('files').hidden = true; $('prog').hidden = true;
+    say(status ? 'gretl stopped unexpectedly. Files you saved are still under “My files” after restarting.' : 'gretl has quit.');
+    $('again').hidden = false; $('again').onclick = () => { $('prog').hidden = false; start(); };
+  };
+
+  // ---- into gretl: "Open from computer" and drag and drop. The file goes into gretl's working directory
+  // (so gretl's own Open dialogs find it again), then gretl opens it as a file dropped on its main window.
+  const safe = (n) => n.replace(/[\/\\\0]/g, '_') || 'file';
+  const bring = async (files) => {
+    for (const f of files) {
+      const path = WORK + '/' + safe(f.name);
+      kernel.writeFile(path, new Uint8Array(await f.arrayBuffer()));
+      if (window.gretlReady) request('open', path); else waiting.push(path);
+    }
+    screen.focus({ preventScroll: true });
+  };
+  $('open').onclick = () => $('pick').click();
+  $('pick').onchange = () => { bring([...$('pick').files]); $('pick').value = ''; };
+  let depth = 0;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; $('drop').hidden = false; } });
+  addEventListener('dragleave', (e) => { if (hasFiles(e) && --depth <= 0) { depth = 0; $('drop').hidden = true; } });
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => { e.preventDefault(); depth = 0; $('drop').hidden = true; bring([...(e.dataTransfer?.files || [])]); });
+
+  // ---- out of gretl: "My files"
+  const save = (path) => {
+    const d = kernel.readFile(path); if (!d) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([d])); a.download = path.split('/').pop(); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  let toastTimer;
+  const toast = (text, action, run) => {
+    const t = $('toast'), s = document.createElement('span'); s.textContent = text; t.replaceChildren(s);
+    if (action) {
+      const b = Object.assign(document.createElement('button'), { className: 'act', textContent: action, onclick: () => { t.hidden = true; run(); screen.focus({ preventScroll: true }); } });
+      t.append(b);
+    }
+    t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 12000);
+  };
+  const own = () => [...kernel.files.values()].filter((f) => f.op === 'write' && visible(f.path) && f.d.length)
+    .sort((a, b) => a.path.localeCompare(b.path));
+  const size = (n) => (n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' kB' : (n / 1e6).toFixed(1) + ' MB');
+  const list = () => {
+    const box = $('files'), p = document.createElement('p'), ul = document.createElement('ul'), files = own();
+    p.textContent = files.length ? 'Your files in gretl’s home folder (working directory: gretl/). They stay in this browser.'
+      : 'Nothing here yet. Files you open from your computer, and files you save in gretl, appear here to download.';
+    for (const f of files) {
+      const li = document.createElement('li'), n = document.createElement('span'), s = document.createElement('small'),
+        g = document.createElement('button'), x = document.createElement('button');
+      n.textContent = n.title = f.path.slice(HOME.length + 1); s.textContent = size(f.d.length);
+      g.className = x.className = 'act'; g.textContent = 'Download'; g.onclick = () => save(f.path);
+      x.textContent = '✕'; x.title = 'Delete'; x.onclick = () => { kernel.fsOp(null, { k: 'fs', op: 'unlink', path: f.path }); list(); };
+      li.append(n, s, g, x); ul.append(li);
+    }
+    box.replaceChildren(p, ul);
+    if (store) {
+      const r = document.createElement('button'); r.className = 'act'; r.textContent = 'Reset gretl’s settings and delete all files';
+      let sure = false;
+      r.onclick = async () => {
+        if (!sure) { sure = true; r.textContent = 'Click again to delete everything'; return; }
+        dirty.clear(); await store.clear(); location.reload();
+      };
+      box.append(r);
+    }
+  };
+  $('mine').onclick = () => { const b = $('files'); if (b.hidden) list(); b.hidden = !b.hidden; if (b.hidden) screen.focus({ preventScroll: true }); };
+  screen.addEventListener('pointerdown', () => { $('files').hidden = true; });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('files').hidden) { $('files').hidden = true; screen.focus({ preventScroll: true }); e.stopImmediatePropagation(); } }, true);
+
+  // ---- persistence: what gretl (or the page) writes is copied to IndexedDB shortly after
+  const dirty = new Map(); let flushTimer; // path -> data, or null for deleted
+  const flush = () => { // all at once: started transactions finish even if the tab closes
+    if (!store) return Promise.resolve();
+    const l = [...dirty]; dirty.clear();
+    return Promise.all(l.map(([p, d]) => (d ? store.put(p, d) : store.del(p)).catch((e) => console.warn('not kept:', p, e))));
+  };
+  window.gwFlush = flush; // for the tests
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }); // the tab may be closing
+  kernel.onFile = (o, from) => {
+    if (store) {
+      if (o.op === 'write' && keep(o.path)) dirty.set(o.path, o.d);
+      else if (o.op === 'unlink' && keep(o.path)) dirty.set(o.path, null);
+      else if (o.op === 'rename') { // a file, or a folder with everything in it
+        for (const f of kernel.files.values()) {
+          if (f.op !== 'write' || (f.path !== o.to && !f.path.startsWith(o.to + '/'))) continue;
+          const was = o.path + f.path.slice(o.to.length);
+          if (keep(was)) dirty.set(was, null);
+          if (keep(f.path)) dirty.set(f.path, f.d);
+        }
+      }
+      clearTimeout(flushTimer); flushTimer = setTimeout(flush, 800);
+    }
+    const path = o.op === 'rename' ? o.to : o.path;
+    if (from && (o.op === 'write' || o.op === 'rename') && visible(path)) { // saved in gretl: offer the download
+      clearTimeout(kernel.announce);
+      kernel.announce = setTimeout(() => { const d = kernel.readFile(path); if (d && d.length) toast(`${path.split('/').pop()} saved in gretl (${size(d.length)})`, 'Download', () => save(path)); }, 400);
+    }
+    if (!$('files').hidden) list();
+  };
+  start();
+})().catch((e) => { console.error(e); document.getElementById('msg').textContent = 'gretl could not start: ' + e.message; });

@@ -141,6 +141,10 @@ jobs:
         if: always()
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-gnuplot.mjs 2>&1 | tee gw/gui-gnuplot.out; exit ${PIPESTATUS[0]}
+      - name: Files and persistence (P12)
+        if: always()
+        timeout-minutes: 10
+        run: gw/node25/node_modules/node/bin/node tests/gui-files.mjs 2>&1 | tee gw/gui-files.out; exit ${PIPESTATUS[0]}
       - name: Summary
         if: always()
         run: |
@@ -148,7 +152,8 @@ jobs:
             echo "### link + stage"; echo '```'; tail -40 gw/gui-link.out 2>/dev/null || true; echo '```'
             echo "### G_CALLBACK check"; echo '```'; cat gw/gui-callcheck.out 2>/dev/null || true; echo '```'
             echo "### window in Chrome"; echo '```'; tail -40 gw/gui-window.out 2>/dev/null || true; echo '```'
-            echo "### gnuplot"; echo '```'; tail -30 gw/gui-gnuplot.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "### gnuplot"; echo '```'; tail -30 gw/gui-gnuplot.out 2>/dev/null || true; echo '```'
+            echo "### files and persistence"; echo '```'; tail -30 gw/gui-files.out 2>/dev/null || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -162,6 +167,7 @@ jobs:
             gw/t/gui-*.log
             gw/t/gui-window*.png
             gw/t/gui-gnuplot.png
+            gw/t/gui-files-*.png
             gw/t/callcheck/*.txt
             gw/t/callcheck/callbacks.json
             gw/t/callcheck/facts.jsonl.gz

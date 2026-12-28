@@ -1,27 +1,57 @@
-<!doctype html><meta charset=utf-8><title>gretl (GTK, experimental)</title>
-<!-- G3: gretl's GTK 3 GUI in the GIMP port's display/kernel (gw-display.js). Adapted from the port's test.html. -->
-<style>html,body{margin:0;height:100%}#s{position:relative;height:100%;background:#456;overflow:hidden;outline:0;touch-action:none}.gw-win{position:absolute;left:0;top:0}.gw-win[hidden]{display:none}</style>
-<div id=s></div><script src=gw-display.js></script><script>
-// Mac Ctrl+click = right-click (owner request, 2026-12-28). The port's gw-display.js sends it to GTK as
-// button 1 + Control, which toggles the selection, and gretl's right_click() only accepts Ctrl+button 1
-// on __APPLE__ builds. So, on a Mac, a primary-button press with Ctrl (and without Cmd) is re-sent to the
-// display as a plain button-3 press. Cmd+click is untouched (gw-display maps Cmd to Control = multi-select).
-// The release needs no remap: the display releases whatever buttons it holds. ?mac=1 / ?mac=0 overrides
-// the platform test (for testing on other systems).
-(() => { const q = new URLSearchParams(location.search).get('mac');
-  const isMac = q ? q === '1' : /Mac|iPhone|iPad/.test(navigator.platform || '');
-  if (!isMac) return;
-  window.addEventListener('pointerdown', (e) => {
-    if (!e.isTrusted || e.button !== 0 || !e.ctrlKey || e.metaKey || !e.target.closest || !e.target.closest('#s')) return;
-    e.stopImmediatePropagation(); e.preventDefault();
-    const init = {}; for (const k of ['bubbles', 'cancelable', 'composed', 'clientX', 'clientY', 'screenX', 'screenY',
-      'pointerId', 'pointerType', 'isPrimary', 'width', 'height', 'pressure', 'tiltX', 'tiltY', 'shiftKey', 'altKey']) init[k] = e[k];
-    e.target.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 2, buttons: 2, ctrlKey: false, metaKey: false }));
-  }, true);
-})();
-(async()=>{ const d=new GWeb.Display(document.getElementById('s'));
-const image=await GWeb.openImage(await (await fetch('root.img')).blob());
-const module=await WebAssembly.compileStreaming(fetch('app.wasm'));
-window.k=new GWeb.Kernel(d,{image,env:{HOME:'/home/user',USER:'user',FONTCONFIG_PATH:'/etc/fonts',XDG_DATA_DIRS:'/usr/share',GDK_BACKEND:'broadway'},programs:()=>({js:'app.js',module})});
-k.run(['/usr/bin/gretl']); })();
-</script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gretl (experimental web build)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- gretl's GTK 3 GUI in the GIMP port's display/kernel (gw-display.js). Page script: page.js (P12),
+     adapted from the port's web/index.html and app.js. app.js is emscripten's worker script, not ours. -->
+<style>
+:root{--bg:#456;--panel:#1d2125;--ink:#eef1f3;--dim:#aab4bb;--accent:#4a9fe0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+#s{position:relative;height:100%;background:var(--bg);overflow:hidden;outline:0;touch-action:none}
+.gw-win{position:absolute;left:0;top:0}.gw-win[hidden]{display:none}
+#bar{position:fixed;top:6px;right:8px;display:flex;gap:4px;z-index:10}#bar[hidden]{display:none}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:5px;cursor:pointer}
+#bar button{font-size:13px;line-height:1;padding:6px 11px;background:#1d2125d9;color:#e9ebed}
+#bar button:hover{background:#2c3238}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#files{position:fixed;top:38px;right:8px;width:min(380px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid #0008;border-radius:9px;padding:14px;z-index:11;box-shadow:0 12px 40px #0009}
+#files[hidden]{display:none}#files p{margin:0 0 10px;color:var(--dim);font-size:13px}
+#files ul{list-style:none;margin:0 0 10px;padding:0}
+#files li{display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #ffffff14}
+#files li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#files li small{color:var(--dim)}
+.act{background:#ffffff17;padding:5px 11px;font-size:13px}.act:hover{background:#ffffff2b}
+#toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:9px;padding:10px 14px;z-index:12;box-shadow:0 8px 30px #0009;max-width:calc(100vw - 20px)}
+#toast[hidden]{display:none}#toast span{overflow-wrap:anywhere}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;padding:16px}
+#boot[hidden]{display:none}
+#card{width:min(520px,100%);background:var(--panel);border-radius:12px;padding:20px 22px;box-shadow:0 20px 60px #0009}
+#card h1{margin:0 0 8px;font-size:20px}
+#msg{margin:0 0 10px;min-height:1.5em}
+progress{width:100%;height:8px;accent-color:var(--accent);display:block}progress[hidden]{display:none}
+#note{color:var(--dim);font-size:13px;margin:12px 0 0}#note a{color:inherit}
+#again{margin-top:12px}
+#drop{position:fixed;inset:10px;border:3px dashed var(--accent);border-radius:14px;background:#0008;display:grid;place-items:center;font-size:22px;z-index:15;pointer-events:none}
+#drop[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="s" tabindex="0" aria-label="gretl"></div>
+<div id="bar" hidden><button id="open" title="Open a data file, script or session from your computer">Open from computer</button><button id="mine" title="Your files in gretl: download or delete">My files</button></div>
+<div id="files" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>Drop to open in gretl</div>
+<div id="boot"><div id="card"><h1>gretl</h1>
+<p id="msg">Starting…</p><progress id="prog" max="1" value="0"></progress>
+<p id="note">Everything runs in this tab; your files are not uploaded anywhere. Experimental, unofficial web build of
+<a href="https://gretl.sourceforge.net/" target="_blank" rel="noopener">gretl</a>, free software under the GNU GPL v3.</p>
+<button id="again" class="act" hidden>Start again</button>
+</div></div>
+<input id="pick" type="file" multiple hidden>
+<script src="gw-display.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
