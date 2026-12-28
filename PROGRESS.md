@@ -782,3 +782,43 @@ concrete: file names, commands, error messages, commit hashes.
 - Behaviour to expect: gretl shows the popup only if ≥ 1 variable is selected, and a right-click doesn't
   select the row first — so select the variable (plain click) before Ctrl+clicking it.
 - Next step unchanged: P3 continued (140 unclear references).
+
+### 2026-12-28 — P3 + P4: Checker rules, last signature fixes; fontconfig fix — done
+- Owner's session request: P3 rest, P4 batch 2, Mac Ctrl+click, fonts (one-chunk rule lifted for these).
+  Mac Ctrl+click was already done and owner-confirmed (entry above), nothing to do.
+- Done (scripts/gui-callcheck.py, rules documented in its docstring): FIELD (struct field's declared type
+  found in the source: GtkActionEntry.callback, GretlToolItem.func, CalcChild.callback), RETURNS
+  (tool_item_get_callback), local GCallback variables/arrays followed to their g_signal_connect, instance
+  class from struct members (constructor assignments in the file, else the field's declaration in the file /
+  gui/*.h), gretl constructors (CTOR: obs_button_new, combo_box_text_new_with_entry), PARAM (2 parameters only
+  ever given spin buttons), the handler's own first parameter type as last resort, NOSLOT (event-after,
+  icon-press/-release), NOT_SIGNAL (GtkTreeDrag*Iface etc. are vfuncs), widget-only candidates when the
+  instance is a GtkWidget, VIA gretl_opts_combo_full / VIA_TYPE vwin_menu_add_radios. `func == G_CALLBACK(f)`
+  comparisons (4 toolbar handlers) are not calls: excluded and listed in `t/callcheck/compared.txt`.
+- Done (P4 batch 2): `patches/gretl/0011-gui-callback-signatures-3.patch` — wrappers for 10 handlers in 6 files:
+  open_file_from_filelist / open_examples_dir (i:v on GtkAction activate: **File › recent files and the
+  example-script folder menus trapped**), update_string_arg / update_arg / update_return / update_return_2
+  (fncall.c, gboolean on "changed": function-call dialogs), update_active_func (fnsave.c),
+  arma_estimator_switch (selector.c, ARMA dialog estimator combo), textview_event_after (gboolean on void
+  event-after: script/help windows), dummy_call (database browser toolbar). Checked: none is compared or used
+  with g_signal_handlers_*_by_func.
+- Done (fonts): the P2 "Found, not fixed" fontconfig fix had **not** been applied; now `cp -rL` in
+  scripts/gui-link.sh:45. Checked: the new root.img holds 50 `<family>monospace</family>` (old: 25), i.e. the
+  conf.d alias files are real copies. Owner check: regression output should now be column-aligned.
+- State: run **52202034352**: gui-callcheck **1278 refs, 1278 match, 0 mismatched, 0 unclear**; gui/ 56/56;
+  main window test passes. Engine 52202034289 green. The owner's served site (gui-site/) was refreshed.
+- Codespace setup: this Codespace had only python3-minimal (no http.server, concurrent, …).
+  `.devcontainer/devcontainer.json` now installs python3 (postCreateCommand). The served site currently runs
+  with a Node static server (scratchpad serve.mjs) — after a rebuild, `python3 -m http.server 8000` works again.
+- Local re-check recipe (no CI): `GW=$TMPDIR/gw scripts/gretl-fetch.sh`; download artifact gui-compile; copy
+  `t/callcheck/facts.jsonl.gz` to a dir D (rewrite /home/runner/work/gretl-web/gretl-web/gw → $GW if needed);
+  `GW=$TMPDIR/gw python3 scripts/gui-callcheck.py - D`. The checker reads gretl source lines, so the local
+  tree must carry the same patches as the facts' build.
+- Next step: P13 (menu test) is next in ROADMAP order after P4 once P8–P12 are considered; per the table the
+  next unblocked chunk is **P8 gnuplot** (or P10 stubs). Owner retest welcome: File › recent files, a function
+  package call dialog, ARMA dialog, regression output alignment.
+- Blockers / owner needed: none.
+- Found, not fixed: gui-callcheck covers only G_CALLBACK; function pointers passed without G_CALLBACK (e.g.
+  gretl's own callback tables, g_idle_add, GDestroyNotify, qsort comparators) are not checked — P13's menu
+  test is the safety net.
+- Notes: 1 CI cycle (P3 rules developed locally against the saved facts).
