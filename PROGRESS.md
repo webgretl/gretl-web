@@ -1269,3 +1269,19 @@ concrete: file names, commands, error messages, commit hashes.
 - Notes: the sandbox (bwrap) can't start in this Codespace (no unprivileged user namespaces), so commands ran
   unsandboxed. 1 GUI CI cycle used. The gui-deps cache key changed (new patch + build script), so the first run
   rebuilt gtk, gtksourceview, curl and gnuplot (~4 min).
+
+### 2026-12-29 — P14c: Popup menus at 1024×768 — done
+- Done: read run 52420676807: gui-deps, gui-compile (gui-stubs at 1024×768 included) and menus 0/1/3 green;
+  menus (2) failed 30 s into its test step with no output. `gh run rerun --failed` is still refused for the
+  Codespace token ("Resource not accessible by integration"), so instead fixed the "Found, not fixed" item:
+  .github/workflows/gui.yml menus step now runs `node … > gw/gui-menus.out 2>&1 || s=$?; tail -20 …; exit ${s:-0}`,
+  so the output reaches the log when node fails. Commit 2147e0b; its push started run 52434135843:
+  **all jobs green** (gui-deps, gui-compile, menus 0–3). The shard-2 failure didn't recur, so it looks like a
+  one-off flake (boot/browser start); cause unknown.
+- State: P14c done. The broadway monitor-size patch (patches/gui-deps/) holds; gui-stubs is strict at 1024×768.
+- Next step: the next unblocked chunk in ROADMAP.md (P15 is [owner]: needs the owner's go-ahead).
+- Blockers / owner needed: reporting the broadway 0×0-monitor bug to the GIMP port / GTK is an outside message
+  (owner's go-ahead); not done.
+- Found, not fixed: menus shard 2 failed once in 52420676807 with no output (pre-fix step); if a menus shard fails
+  again, the log now shows the last 20 lines of gw/gui-menus.out.
+- Notes: sandbox (bwrap) still can't start in this Codespace; commands ran unsandboxed. 1 GUI CI cycle used.
