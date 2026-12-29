@@ -232,7 +232,7 @@ jobs:
           git init -q gw/port && git -C gw/port fetch -q --depth 1 "$GIMP_PORT_REPO" "$GIMP_PORT_COMMIT" && git -C gw/port checkout -q FETCH_HEAD
           npm install -s --prefix gw/node25 "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
       - name: Menu test, shard ${{ matrix.shard }}
-        run: gw/node25/node_modules/node/bin/node tests/gui-menus.mjs ${{ matrix.shard }} 4 > gw/gui-menus.out 2>&1; s=$?; tail -5 gw/gui-menus.out; exit $s
+        run: gw/node25/node_modules/node/bin/node tests/gui-menus.mjs ${{ matrix.shard }} 4 > gw/gui-menus.out 2>&1 || s=$?; tail -20 gw/gui-menus.out; exit ${s:-0}
       - name: Summary
         if: always()
         run: |
