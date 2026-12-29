@@ -1285,3 +1285,12 @@ concrete: file names, commands, error messages, commit hashes.
 - Found, not fixed: menus shard 2 failed once in 52420676807 with no output (pre-fix step); if a menus shard fails
   again, the log now shows the last 20 lines of gw/gui-menus.out.
 - Notes: sandbox (bwrap) still can't start in this Codespace; commands ran unsandboxed. 1 GUI CI cycle used.
+
+### 2026-12-29 — P15 [owner]: Owner testing — done
+- Done: the owner tested the GUI on real workflows and reported no problems. Recorded in docs/feedback.md (new).
+- State: P15 done. P16 (feedback fixes) has no items from P15.
+- Next step: P16 has nothing to fix, so the owner decides whether to close it as done and move on to P17
+  (P17 is ⚑ [owner]: deploying to GitHub Pages and merging dev into main need the owner's go-ahead).
+- Blockers / owner needed: P16/P17 decision as above; reporting the broadway bug upstream is still pending approval.
+- Found, not fixed: none.
+- Notes: no CI runs this session.
