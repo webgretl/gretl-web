@@ -147,7 +147,7 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   clipboard; save the plot as a file instead). Pasting from the system clipboard into gretl (Ctrl+V of text
   copied outside the page): GTK's Broadway can't ask the page for it; paste works only for text copied in gretl.
 
-## GUI: popup menus collapse when the browser area is exactly 1024×768 (P14b; fix planned in P14c)
+## GUI: popup menus collapse when the browser area is exactly 1024×768 (P14b; closed in P14c)
 - **Differs:** with a 1024×768 page (tests/gui-stubs.mjs) every popup menu (File, Tools, Data, View, Help) comes up
   as a 12×12 window with the menu 1×1; nothing is drawn, items get negative widths (GTK criticals
   `gtk_widget_get_preferred_height_for_width: assertion 'width >= 0'`), so menus can't be used by clicking. At any
@@ -157,6 +157,7 @@ Each entry: what differs, why, where it is set, and how it could be closed.
   `_gdk_broadway_screen_size_changed()` returns early when the browser reports the size the screen already has
   (gdkscreen-broadway.c:98–106), so `gdk_monitor_set_size()` never runs: monitor and workarea stay 0×0 (probe
   `popupinfo`, run 52407384562) and GtkMenu clamps every popup to them. Not gretl code; not the right edge.
-- **Closing it (P14c):** a patch in patches/gui-deps/ for the port's GTK: size the monitor when it's created
-  (1024×768, matching the screen) or don't skip `gdk_monitor_set_size()` while the monitor is 0×0. Worth reporting
-  to the GIMP port and GTK (outside messages: owner's go-ahead).
+- **Closed (P14c):** patches/gui-deps/gtk-3.24.52-broadway-monitor-size.patch sizes the monitor from the screen
+  when the display opens; scripts/build-gui-deps.sh rebuilds GTK with it (the port's own b_gtk recipe) over the deps2
+  copy. tests/gui-stubs.mjs (1024×768, real clicks) passes: run 52420676807. Not reported upstream (outside
+  message: owner's go-ahead).

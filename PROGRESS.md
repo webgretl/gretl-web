@@ -1241,3 +1241,31 @@ concrete: file names, commands, error messages, commit hashes.
   readable before the whole run ends, per job: `gh api --allow-escape-sequences repos/webgretl/gretl-web/actions/jobs/<job id>/logs`
   (job id from `gh run view <run> --json jobs`); strip colour codes with `sed 's/\x1b\[[0-9;]*m//g'`.
   Codespace: libgtk-3-dev installed (.devcontainer) for `gcc -fsyntax-only $(pkg-config --cflags gtk+-3.0) runtime/gw-test.c`.
+
+### 2026-12-29 — P14c: Popup menus at 1024×768 — stopped (fix works; menus shard 2 failed early, unexplained; CI wait limit)
+- Done (commit after 306e931, "P14c: GTK broadway monitor sized at display open …"):
+  - patches/gui-deps/gtk-3.24.52-broadway-monitor-size.patch: in `_gdk_broadway_display_open()`, right after the
+    screen is created, `gdk_monitor_set_size()` / `gdk_monitor_set_physical_size()` from the screen size (same
+    formula as `_gdk_broadway_screen_size_changed()`). Unconditional (upstream broadway bug, not Emscripten-specific).
+    Applies on top of the port's patches/deps/gtk-3.24.52.patch.
+  - scripts/build-gui-deps.sh `b_gtk`: applies it (idempotent) and runs the port's own `b_gtk` recipe, eval'd from
+    $PORT/build-libs.sh (no copied meson options); GTK is reinstalled over the deps2 copy in the gui-deps prefix.
+  - .github/workflows/gui.yml "Build GUI libraries": builds `gtk $GUI_LIBS` with the gtk tarball taken from
+    DEPS2_TARBALLS (vendor/VERSIONS left unchanged on purpose, so the deps2/numeric caches stay valid).
+  - tests/gui-stubs.mjs: the `move` retry is gone, the header calls it the regression test for this fix; comments in
+    runtime/gw-test.c (geom) no longer blame the right edge. docs/gaps.md entry marked closed.
+- State: run 52420676807: gui-deps green (gtk rebuilt in 55 s), gui-compile green, all of its GUI tests too;
+  **gui-stubs at 1024×768 passes with real clicks** ("Help at 704,194 -> popups 1; User's guide at 711,304",
+  online manual opened). **menus (2) failed** in its menu-test step with empty gui-menus-2.txt/.log (it broke before
+  the first item: boot, browser start or "gretl not ready"); shards 0, 1, 3 were still running at the wait limit.
+- Next step: `gh run view 52420676807 --json jobs -q '.jobs[]|"\(.name)=\(.conclusion)"'`. If 0/1/3 are green,
+  `gh run rerun 52420676807 --failed` and check shard 2 again. If shard 2 is green, mark P14c done. If it fails again,
+  first make the step show output (see "Found, not fixed"), then look at whether the GTK change is involved.
+- Blockers / owner needed: reporting the broadway bug to the GIMP port / GTK is an outside message (owner's
+  go-ahead); not done. P15 is [owner].
+- Found, not fixed: the gui.yml menus step (`node … > gw/gui-menus.out 2>&1; s=$?; tail -5 …`) runs under
+  `bash -e`, so a failing node exits the step before `tail` runs and the log shows nothing; the Summary step's
+  `tail -3 gw/gui-menus.out` only goes to the job summary. Fix: `node … || s=$?` (with s=0 first).
+- Notes: the sandbox (bwrap) can't start in this Codespace (no unprivileged user namespaces), so commands ran
+  unsandboxed. 1 GUI CI cycle used. The gui-deps cache key changed (new patch + build script), so the first run
+  rebuilt gtk, gtksourceview, curl and gnuplot (~4 min).
