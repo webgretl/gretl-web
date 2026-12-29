@@ -74,7 +74,7 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P13 | Menu test | An automated Puppeteer test opens every menu item and dialog (modelled on the port's `menus.mjs`) and reports crashes | P1–P4 | done |
 | P14 | Crash fixes, batch 1 | Crashes from P13 fixed. Repeat as P14b… as needed | P13 | done |
 | P14b | Menu test, part 2 | gui-menus.mjs also covers a model window's menus (OLS on data9-7 via the probe) and pressing OK in dialogs with defaults; probe `geom` fixed for first-level popup items; any crashes found fixed | P14 | done |
-| P14c | Popup menus at 1024×768 | patches/gui-deps/ fix for GTK broadway leaving the monitor 0×0 when the page is exactly 1024×768 (docs/gaps.md); tests/gui-stubs.mjs (strict, 1024×768) passes again | P14b | todo |
+| P14c | Popup menus at 1024×768 | patches/gui-deps/ fix for GTK broadway leaving the monitor 0×0 when the page is exactly 1024×768 (docs/gaps.md); tests/gui-stubs.mjs (strict, 1024×768) passes again | P14b | doing |
 | P15 [owner] | Owner testing | Owner uses the GUI for real workflows and lists problems in `docs/feedback.md` | P14 | todo |
 | P16 | Feedback fixes, batch 1 | Items from P15 fixed. Repeat as needed | P15 | todo |
 | P17 ⚑ [owner] | Public beta | With approval: deployed to GitHub Pages; README with a user guide and known gaps; gretl patches packaged for upstream | P16 | todo |

@@ -17,7 +17,7 @@
  *   ok [<title>]         -> "ok <window title>" or "nook"; then, on an idle, clicks the OK button of a dialog: a
  *                           modal one first, else the newest other window except the main one and <title>
  * geom answers "notready <x> <y> (item <w>x<h>, screen <W>x<H>)" when the item lies outside the display (P13 saw
- * y = 23539107 for Help > User's guide: see docs/gaps.md, menus near the right edge); the caller asks again.
+ * y = 23539107 for Help > User's guide: a popup clamped to a 0x0 monitor, docs/gaps.md); the caller asks again.
  *   move <x> <y>         -> "moved"; moves gretl's main window (gtk_window_move)
  *   menuinfo <path>      -> the preferred widths of a submenu and its items, toggle sizes, images (diagnosis)
  *   popupinfo <path>     -> allocation and window size of an open popup menu, monitor geometry/workarea (diagnosis) (P14b: entry, ok, minibuf, close <title>)
@@ -287,8 +287,8 @@ void gw_test (const char *command)
 
             gdk_window_get_origin(gtk_widget_get_window(top), &ox, &oy);
             if (ox + x < 0 || oy + y < 0 || ox + x >= gdk_screen_get_width(scr) || oy + y >= gdk_screen_get_height(scr)) {
-                /* a popup GTK hasn't placed or sized: P14b saw the Help popup near the right edge of the
-                   display with items 1 px wide and 5 million px high, and nothing drawn */
+                /* a popup GTK hasn't placed or sized: P14b saw popups clamped to broadway's 0x0 monitor
+                   (1024x768 page, fixed in P14c) with items 1 px wide and 5 million px high, nothing drawn */
                 g_string_printf(out, "notready %d %d (item %dx%d, screen %dx%d)", ox + x, oy + y, a.width, a.height,
                                 gdk_screen_get_width(scr), gdk_screen_get_height(scr));
             } else {

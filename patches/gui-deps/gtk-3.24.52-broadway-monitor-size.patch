@@ -1,0 +1,31 @@
+GTK 3.24.52 broadway: give the monitor its size when the display opens.
+
+Why: the broadway monitor is created 0x0, and _gdk_broadway_screen_size_changed()
+only calls gdk_monitor_set_size() when the screen size changes. The screen starts
+at 1024x768, so a browser area of exactly 1024x768 leaves the monitor (and its
+workarea) 0x0 for good, and GTK clamps every popup menu to it: menus open as a
+12x12 window and can't be used (found in P14b, run 52407384562; docs/gaps.md).
+Applies on top of the port's patches/deps/gtk-3.24.52.patch. Not Emscripten-
+specific (the same bug exists in upstream broadway), so no #ifdef.
+
+diff --git a/gdk/broadway/gdkdisplay-broadway.c b/gdk/broadway/gdkdisplay-broadway.c
+index f06663d..b1a23e1 100644
+--- a/gdk/broadway/gdkdisplay-broadway.c
++++ b/gdk/broadway/gdkdisplay-broadway.c
+@@ -88,6 +88,16 @@ _gdk_broadway_display_open (const gchar *display_name)
+   broadway_display->screens = g_new (GdkScreen *, 1);
+   broadway_display->screens[0] = _gdk_broadway_screen_new (display, 0);
+ 
++  /* The monitor starts at 0x0, and _gdk_broadway_screen_size_changed() only
++   * sizes it when the screen size changes, so a page of exactly the default
++   * screen size (1024x768) would leave it 0x0. Size it from the screen now. */
++  gdk_monitor_set_size (broadway_display->monitor,
++                        gdk_screen_get_width (broadway_display->screens[0]),
++                        gdk_screen_get_height (broadway_display->screens[0]));
++  gdk_monitor_set_physical_size (broadway_display->monitor,
++                                 gdk_screen_get_width (broadway_display->screens[0]) * 25.4 / 96,
++                                 gdk_screen_get_height (broadway_display->screens[0]) * 25.4 / 96);
++
+   /* We need to initialize events after we have the screen
+    * structures in places
+    */

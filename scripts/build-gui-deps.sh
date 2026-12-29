@@ -1,8 +1,14 @@
 #!/bin/bash
 # Builds the libraries gretl's GUI needs beyond the port's GTK stack (G1), with the port's env.sh.
 # Same interface and output as the port's build-libs.sh. Usage: build-gui-deps.sh [name...]
-# (called by scripts/deps.sh GUI_TARBALLS GUI_LIBS scripts/build-gui-deps.sh)
+# (called by .github/workflows/gui.yml: scripts/deps.sh with gtk + GUI_TARBALLS/GUI_LIBS)
 set -e; ROOT=$(cd "$(dirname "$0")/.." && pwd); source $GW/port/env.sh; cd $BLD
+# GTK 3 (P14c): rebuilt over the deps2 copy with the port's own b_gtk recipe plus one fix, so the
+# broadway monitor has a size at a 1024x768 page (patches/gui-deps/gtk-3.24.52-broadway-monitor-size.patch).
+b_gtk(){ local s=$SRC/gtk-3.24.52 p=$ROOT/patches/gui-deps/gtk-3.24.52-broadway-monitor-size.patch
+  patch -d $s -p1 -N --dry-run -s < $p >/dev/null && patch -d $s -p1 -s < $p
+  grep -q 'Size it from the screen now' $s/gdk/broadway/gdkdisplay-broadway.c
+  eval "$(grep '^b_gtk()' $PORT/build-libs.sh)"; b_gtk; }
 # gtksourceview 4: its meson.build hardcodes shared_library() and always builds tests/ and testsuite/
 # executables. Make the library follow default_library (static in the port's cross file) and skip
 # the test programs; nothing else is changed.

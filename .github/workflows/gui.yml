@@ -66,7 +66,11 @@ jobs:
         run: scripts/deps.sh DEPS1_TARBALLS DEPS1_LIBS && scripts/deps.sh DEPS2_TARBALLS DEPS2_LIBS
       - name: Build GUI libraries
         if: steps.cache-gui.outputs.cache-hit != 'true'
-        run: scripts/deps.sh GUI_TARBALLS GUI_LIBS scripts/build-gui-deps.sh 2>&1 | tee gw/gui-deps.out; exit ${PIPESTATUS[0]}
+        # GTK first: rebuilt with patches/gui-deps/gtk-*.patch (P14c), from the same pinned tarball as deps2
+        run: |
+          . vendor/VERSIONS; export GUI_ALL_LIBS="gtk $GUI_LIBS"
+          export GUI_ALL_TARBALLS="$(printf '%s\n' $DEPS2_TARBALLS | grep '^gtk-3') $GUI_TARBALLS"
+          scripts/deps.sh GUI_ALL_TARBALLS GUI_ALL_LIBS scripts/build-gui-deps.sh 2>&1 | tee gw/gui-deps.out; exit ${PIPESTATUS[0]}
       - name: Check gtksourceview
         if: steps.cache-gui.outputs.cache-hit != 'true'
         run: scripts/gui-deps-check.sh 2>&1 | tee gw/gui-deps-check.out; exit ${PIPESTATUS[0]}

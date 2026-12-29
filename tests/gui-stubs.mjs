@@ -5,8 +5,9 @@
 //  3. Help > User's guide: the manual isn't installed, so gretl (patch 0015) opens the online copy through
 //     gretl_fork() -> gw_open() -> the page, which records it in window.gwOpened. Real clicks on the menu (P13:
 //     the windows covering gretl's main window are closed first; the probe runtime/gw-test.c gives positions).
-//     P14b: the real clicks must work; if they fail where gretl placed its window, they are tried again with the
-//     window moved to the left edge (the Help popup near the right edge of the display, docs/gaps.md).
+//     P14b: the real clicks must work. The page is 1024x768 on purpose: at that size GTK broadway left its
+//     monitor 0x0 and clamped every popup menu to it (docs/gaps.md), fixed by
+//     patches/gui-deps/gtk-3.24.52-broadway-monitor-size.patch (P14c). This is that fix's regression test.
 // Screenshot: $GW/t/gui-stubs.png. Exit code 0 = pass.
 import fs from 'fs';
 import { start, sleep, T } from './gui-probe.mjs';
@@ -56,19 +57,13 @@ const guide = help.find(i => i.kind === 'S' && /guide/i.test(i.path) && !/\|.*\|
 console.log('Help menu: ' + help.map(i => i.path.slice(10)).join(', '));
 for (const m of ['main|Help', 'main|File']) console.log(`menuinfo ${m}:\n` + await b.probe('menuinfo ' + m)); // P14b diagnosis
 if (!guide) await fail(b, "no Help > User's guide item");
-// P14b: the Help popup isn't drawn when the main window sits near the right edge of the display (docs/gaps.md);
-// first where gretl put the window, then (if that fails) with the window moved to the left edge
-let opened = [], where = 'as placed';
-for (const pos of [null, [0, 40]]) {
-  if (pos) { await b.page.keyboard.press('Escape'); await sleep(300); console.log('probe: ' + await b.probe('move ' + pos.join(' '))); await sleep(1000); where = 'window moved to the left edge'; }
-  const err = await b.clickMenu(guide.path);
-  if (!err) for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
-  console.log(`real clicks (${where}): ${err || 'clicked'}; opened: ${JSON.stringify(opened)}; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
-  if (!pos) await b.shot('gui-stubs-menu-click-1');
-  if (opened.length) break;
-}
+let opened = [];
+const err = await b.clickMenu(guide.path);
+if (!err) for (let t = 0; t < 40 && !opened.length; t++) { await sleep(250); opened = await b.page.evaluate(() => window.gwOpened); }
+console.log(`real clicks: ${err || 'clicked'}; opened: ${JSON.stringify(opened)}; browser tabs opened: ${await b.closeTabs()}; clicks: ${b.trace.join('; ')}`);
+await b.shot('gui-stubs-menu-click-1');
 const clicked = opened.length > 0;
-if (!clicked) { // P14b diagnosis: open the top menus with real clicks; how did GTK size each popup?
+if (!clicked) { // diagnosis (P14b): open the top menus with real clicks; how did GTK size each popup and the monitor?
   for (const m of ['File', 'Tools', 'Data', 'View', 'Help']) {
     await b.page.keyboard.press('Escape'); await sleep(400);
     const g = await b.geom('main|' + m); if (!g) { console.log(`popup ${m}: menu-bar item not shown`); continue; }
@@ -87,7 +82,7 @@ if (!opened.length) { // the click or the handler? the same item activated throu
 await b.shot('gui-stubs-menu');
 if (!opened.some(s => /^url https:\/\/\S+gretl-guide\S*\.pdf$/.test(s))) await fail(b, `Help > ${guide.path.slice(10)} did not open the online manual`);
 if (!clicked) await fail(b, `Help > ${guide.path.slice(10)} works through the probe but not with real clicks (geom? clicks: ${b.trace.join('; ')})`);
-console.log(`OK Help > User's guide opens the online manual (real clicks, ${where})`);
+console.log("OK Help > User's guide opens the online manual (real clicks)");
 
 if (!(await b.page.evaluate(() => !!window.gretlReady))) await fail(b, 'gretl exited');
 const errs = b.logs.filter(l => /^!!|^W!/.test(l));
