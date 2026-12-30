@@ -18,7 +18,7 @@ interface, built on the GTK stack of the unofficial GIMP WebAssembly port
 
 **Browser.** Chrome or Edge 137, Firefox 153, Safari 27, or newer (it needs WebAssembly stack switching, JSPI).
 The automated tests run in Chrome only. Use a computer with a mouse and keyboard. The first load is about
-13 MB compressed.
+13 MB compressed; the first plot adds about 2 MB.
 
 **Open data**
 - *Sample data:* File › Open data › Sample file.
@@ -30,7 +30,8 @@ changed, and nothing is uploaded.
 
 **Work** as in desktop gretl: menus, model windows, the console, the script editor, plots. gretl's windows float
 inside the tab. On a Mac, Ctrl+click is a right-click. Plot commands in a *script* need `--output=display` to
-show the plot; from the menus and the console plots appear directly.
+show the plot; from the menus and the console plots appear directly. The first plot takes a little longer, because the
+plotting program (gnuplot) is downloaded then.
 
 **Get results out**
 - *Text:* gretl's Copy commands and Ctrl+C put plain text on your clipboard. "Copy as RTF" gives a file for Word.
@@ -83,7 +84,7 @@ browser's storage. Don't use confidential or health data on a shared computer, a
 | `scripts/` | fetch and build scripts |
 | `patches/gretl/` | our small patches to gretl |
 | `patches/deps/` | patches inherited unchanged from the GIMP port |
-| `patches/gui-deps/` | our patches to GTK and gtksourceview |
+| `patches/gui-deps/` | our patches to GTK, gtksourceview and gnuplot |
 | `upstream/` | the gretl patches packaged for the gretl developers |
 | `runtime/` | browser glue code (C and JS) |
 | `web/` | the static site |
@@ -98,7 +99,7 @@ Start with [`ROADMAP.md`](ROADMAP.md) and [`PROGRESS.md`](PROGRESS.md).
 ## License and source code
 
 gretl-web is free software under the GNU General Public License, version 3, like gretl. It comes with no warranty.
-See [`LICENSE`](LICENSE). gretl is copyright Allin Cottrell, Riccardo "Jack" Lucchetti and contributors.
+See [`LICENSE`](LICENSE). Plots are drawn by gnuplot, a separate program under its own licence. gretl is copyright Allin Cottrell, Riccardo "Jack" Lucchetti and contributors.
 
 Third-party components and their licences are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 This repository holds the patches, glue code and build scripts; `vendor/VERSIONS` and `vendor/sources.txt` name the

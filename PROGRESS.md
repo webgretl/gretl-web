@@ -1320,3 +1320,31 @@ concrete: file names, commands, error messages, commit hashes.
   deploys automatically, so merging is also deploying.
 - Notes: sandbox (bwrap) still can't start here; commands ran unsandboxed. native-gui-check.sh installs its build packages with
   apt (not in .devcontainer: one-off). Latest harness (run 52420676971): PASS 140, BOTH-FAIL 17, NONDET 1, DIFF 0.
+
+### 2026-12-30 — P8b: gnuplot as its own module — done
+- Done (chunk added and approved by the owner, before the P17 deployment steps; main commit 32e32d7):
+  - scripts/gui-link.sh links gnuplot's objects into gui-out/gnuplot/gnuplot.{js,wasm} (no symbol prefix any more) and
+    app.wasm without them; runtime/gw-progs.c is gone. The build fails if gnuplot's authors line is in app.wasm or a
+    libgretl function name in gnuplot.wasm.
+  - web/gui/page.js: `kernel.run` is wrapped: gnuplot's module is fetched and compiled at its first start, then kept. A stand-in
+    process holds the pid meanwhile. A failed download gives gretl exit status 127 and a message; the next plot retries.
+  - patches/gui-deps/gnuplot-6.0.6-gretl-web.patch: version identification "gretl-web 1" and support contact (--version, --help,
+    show version; GPVAL_VERSION/PATCHLEVEL unchanged, gretl reads them), and stdout/stderr to GW_STDOUT/GW_STDERR (formerly in
+    gw-progs.c; in the patch so that no GPL glue code of ours is linked into gnuplot). The patch is offered under gnuplot's terms.
+  - The site's gnuplot/ folder has the patch, README.txt (contacts, source) and Copyright.txt. THIRD-PARTY-NOTICES.md has a gnuplot
+    section showing how each licence condition is met; licenses/gnuplot.txt was already identical to the release's Copyright.
+  - Tests: gui-gnuplot.mjs (lazy load, failed download and retry, --version, licence files), gui-plot.mjs (module fetched for the
+    plot, not before), new gui-load.mjs and CI job `load` (compares with the site of run 52434135843).
+- State: gui run 52653606205 all green on the first cycle (menus: 327 items, 0 WARN/CRASH/HANG); engine run 52653606207 green, harness
+  has no new differences. gzip sizes and medians of 3 runs in headless Chrome, before -> after:
+  - download until gretl is up: 13.15 -> 12.65 MB; including a first plot: 13.49 -> 14.83 MB (gnuplot.wasm 2.09, gnuplot.js 0.05).
+  - start at 25 Mbit/s: 4.97 -> 4.77 s; unlimited network: 0.58 -> 0.63 s (within the spread of the runs).
+  - first plot at 25 Mbit/s: 0.20 -> 0.96 s, later plots 0.17 -> 0.11 s.
+- Next step: P17 deployment steps, with the owner's go-ahead: GIMP port licence, pages.yml publishing gui-site (now with its
+  gnuplot/ folder) plus LICENSE, notices and licenses/, then merge.
+- Blockers / owner needed: the GIMP port states no licence. gnuplot.wasm contains the port's runtime too, so a GPL-only answer
+  would bring the gnuplot question back for that module; a permissive licence for the runtime files avoids it
+  (THIRD-PARTY-NOTICES.md).
+- Found, not fixed: none new.
+- Notes: 1 CI cycle. The load numbers come from a CI machine: compare before/after, don't read them as a user's times. Supersedes blocker 2
+  of the P17 preparation entry. The `load` job's baseline artifact expires about 2027-01-28; after that it measures only the new site.
