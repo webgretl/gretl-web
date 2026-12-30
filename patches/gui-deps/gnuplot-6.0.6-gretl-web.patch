@@ -1,0 +1,124 @@
+gnuplot 6.0.6 as built by gretl-web: version identification, and output files in a web page.
+
+This is the complete set of source changes against the released gnuplot-6.0.6.tar.gz (vendor/sources.txt,
+vendor/sources.sha256). It is published with the binary, as gnuplot's licence asks, and is offered under
+gnuplot's own licence terms (licenses/gnuplot.txt).
+
+Modified version: "gretl-web 1". Primary contact for its support:
+gretl-web project, https://github.com/webgretl/gretl-web/issues
+gnuplot itself: http://www.gnuplot.info, gnuplot-beta@lists.sourceforge.net (unchanged in the program).
+
+Why:
+ - version.c/.h, show.c, plot.c: gnuplot's licence asks a modified version to identify itself next to the base
+   version and to name its own support contact. Shown by --version, --help and `show version`. The numeric
+   version and patchlevel (GPVAL_VERSION, GPVAL_PATCHLEVEL) stay as they are: gretl reads them.
+ - plot.c, __EMSCRIPTEN__ only: gretl reads gnuplot's stdout and stderr, but a page can't connect them, so
+   runtime/gw-spawn.c names files for them in GW_STDOUT and GW_STDERR. In gnuplot's own source, so that no
+   gretl-web C code is linked into gnuplot.
+
+--- a/src/plot.c
++++ b/src/plot.c
+@@ -212,6 +212,33 @@
+ 	LONGJMP(command_line_env, TRUE);
+ }
+ 
++#ifdef __EMSCRIPTEN__
++/* In a web page there is no parent process that could connect our stdout and
++ * stderr. It names files for them in the environment instead. They are closed
++ * at exit, which is when their contents become visible to other programs.
++ */
++static void
++web_close_output(void)
++{
++    if (getenv("GW_STDOUT"))
++	fclose(stdout);
++    if (getenv("GW_STDERR"))
++	fclose(stderr);
++}
++
++static void
++web_redirect_output(void)
++{
++    const char *out = getenv("GW_STDOUT");
++    const char *err = getenv("GW_STDERR");
++
++    if ((out && !freopen(out, "w", stdout)) || (err && !freopen(err, "w", stderr)))
++	exit(EXIT_FAILURE);
++    if (out || err)
++	atexit(web_close_output);
++}
++#endif
++
+ #if defined(_WIN32)
+ int
+ gnu_main(int argc_orig, char **argv)
+@@ -231,6 +258,10 @@
+     static volatile int argc;
+     argc = argc_orig;
+ 
++#ifdef __EMSCRIPTEN__
++    web_redirect_output();
++#endif
++
+ /* make sure that we really have revoked root access, this might happen if
+    gnuplot is compiled without vga support but is installed suid by mistake */
+ #ifdef __linux__
+@@ -342,8 +373,8 @@
+ 	}
+ 
+ 	if (!strcmp(argv[i], "-V") || !strcmp(argv[i], "--version")) {
+-	    printf("gnuplot %s patchlevel %s\n",
+-		    gnuplot_version, gnuplot_patchlevel);
++	    printf("gnuplot %s patchlevel %s (modified version: %s)\n",
++		    gnuplot_version, gnuplot_patchlevel, modified_version);
+ 	    return 0;
+ 
+ 	} else if (!strcmp(argv[i], "-h") || !strcmp(argv[i], "--help")) {
+@@ -355,8 +386,10 @@
+ 		    "  -d  --default-settings\n"
+ 		    "  -c  scriptfile ARG1 ARG2 ... \n"
+ 		    "  -e  \"command1; command2; ...\"\n"
+-		    "gnuplot %s patchlevel %s\n",
+-		    gnuplot_version, gnuplot_patchlevel);
++		    "gnuplot %s patchlevel %s (modified version: %s)\n"
++		    "Support for this modified version: %s\n",
++		    gnuplot_version, gnuplot_patchlevel, modified_version,
++		    modified_contact);
+ #ifdef DEVELOPMENT_VERSION
+ 	    printf(
+ #ifdef DIST_CONTACT
+--- a/src/show.c
++++ b/src/show.c
+@@ -1141,6 +1141,8 @@
+ 	    p,			/* type "help" */
+ 	    p 			/* type "help seeking-assistance" */
+ 	    );
++    fprintf(fp, "%s\n%s\tModified version: %s\n%s\tSupport for this modified version:\n%s\t%s\n",
++	    p, p, modified_version, p, p, modified_contact);
+ 
+ 
+     /* show version long */
+--- a/src/version.c
++++ b/src/version.c
+@@ -51,3 +51,10 @@
+ 
+ const char bug_email[] = "gnuplot-beta@lists.sourceforge.net";
+ const char help_email[] = "gnuplot-beta@lists.sourceforge.net";
++
++/* Identification of this modified version, in addition to the base version
++ * above (gnuplot's licence, conditions 2 and 3). gnuplot_version and
++ * gnuplot_patchlevel are unchanged: programs read them as numbers.
++ */
++const char modified_version[] = "gretl-web 1";
++const char modified_contact[] = "gretl-web project, https://github.com/webgretl/gretl-web/issues";
+--- a/src/version.h
++++ b/src/version.h
+@@ -43,6 +43,8 @@
+ extern const char faq_location[];
+ extern const char bug_email[];
+ extern const char help_email[];
++extern const char modified_version[];
++extern const char modified_contact[];
+ 
+ extern char *compile_options;
+ 

@@ -80,7 +80,10 @@
   // ---- the machine
   const screen = $('s');
   const display = new GWeb.Display(screen);
-  const kernel = new GWeb.Kernel(display, { image, programs: () => ({ js: 'app.js', module }),
+  let gnuplot = null; // gnuplot's compiled module, once loaded (below)
+  const isGnuplot = (argv) => argv[0].split('/').pop() === 'gnuplot';
+  const kernel = new GWeb.Kernel(display, { image,
+    programs: (argv) => (isGnuplot(argv) ? { js: 'gnuplot/gnuplot.js', module: gnuplot } : { js: 'app.js', module }),
     env: { HOME, USER: 'user', FONTCONFIG_PATH: '/etc/fonts', XDG_DATA_DIRS: '/usr/share', GDK_BACKEND: 'broadway' } });
   window.k = kernel; // handy in the console, and used by the tests
   // P9: the port's runtime has no waitpid(). A program gretl runs and waits for (gnuplot: runtime/gw-spawn.c)
@@ -92,6 +95,28 @@
     if (kernel.procs.get(p.pid) === p && p !== gretl)
       kernel.fsOp(null, { k: 'fs', op: 'write', path: '/tmp/.gw-exit/' + p.pid, d: new TextEncoder().encode(String(status | 0)), mtime: Date.now() });
     return exited(p, status, why);
+  };
+  // P8b: gnuplot is a separate program with its own module, downloaded when gretl first starts it (the first
+  // plot). Until the module is there, a stand-in holds the process's place, so that the ordinary exit path
+  // works for it: if gretl quits meanwhile gnuplot isn't started, and if the download fails gretl gets exit
+  // status 127 and a message on gnuplot's stderr. The next plot tries again.
+  let gnuplotLoading = null;
+  const loadGnuplot = () => gnuplotLoading || (gnuplotLoading = WebAssembly.compileStreaming(fetch('gnuplot/gnuplot.wasm'))
+    .then((m) => { gnuplot = m; }).finally(() => { gnuplotLoading = null; }));
+  const run = kernel.run.bind(kernel);
+  kernel.run = (argv, opts = {}) => {
+    if (!isGnuplot(argv) || gnuplot) return run(argv, opts);
+    const pid = opts.pid || kernel.nextPid++;
+    const p = { pid, name: 'gnuplot', argv, pipes: new Set((opts.fds || []).map((f) => f.id)), post() {}, event() {}, worker: { terminate() {} } };
+    kernel.procs.set(pid, p);
+    const slow = setTimeout(() => { if (!toastClosed) toast('Loading gnuplot for the first plot…'); }, 700);
+    loadGnuplot().then(() => { if (kernel.procs.get(pid) === p) run(argv, { ...opts, pid }); }, (e) => {
+      if (kernel.procs.get(pid) !== p) return;
+      const err = opts.env && opts.env.GW_STDERR;
+      if (err) kernel.writeFile(err, new TextEncoder().encode('gnuplot could not be loaded. Check your internet connection and try again.'));
+      kernel.exited(p, 127, 'not loaded: ' + e.message);
+    }).finally(() => clearTimeout(slow));
+    return p;
   };
   if (store) try { for (const [path, d] of await store.all()) if (keep(path)) kernel.remember({ k: 'fs', op: 'write', path, d, mtime: Date.now() }); } catch (e) { console.warn(e); }
 

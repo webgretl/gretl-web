@@ -16,6 +16,7 @@ on:
       - patches/gretl/**
       - patches/gui-deps/**
       - web/gui/**
+      - web/gnuplot/**
       - runtime/**
       - tests/gui-*
       - vendor/VERSIONS
@@ -143,7 +144,7 @@ jobs:
       - name: gretl main window in Chrome
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-window.mjs 2>&1 | tee gw/gui-window.out; exit ${PIPESTATUS[0]}
-      - name: gnuplot inside the module (P8)
+      - name: gnuplot, its own module (P8, P8b)
         if: always()
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-gnuplot.mjs 2>&1 | tee gw/gui-gnuplot.out; exit ${PIPESTATUS[0]}
@@ -190,6 +191,7 @@ jobs:
             gw/build/gretl/gui-build.log
             gw/build/gretl/gui-errors.txt
             gw/t/gui-*.log
+            gw/gui-out/gnuplot/README.txt
             gw/t/gui-window*.png
             gw/t/gui-gnuplot.png
             gw/t/gui-files-*.png
@@ -207,6 +209,37 @@ jobs:
           name: gui-site
           path: gw/gui-out
           retention-days: 30
+
+  load:
+    # P8b: download size and first-load time (tests/gui-load.mjs) of the site built above, next to a baseline: the
+    # site of run LOAD_BASELINE_RUN (the last one with gnuplot inside app.wasm). Without the baseline artifact
+    # (kept 30 days) only the new site is measured. Informative: numbers don't fail the job.
+    needs: gui-compile
+    if: always() && needs.gui-compile.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      LOAD_BASELINE_RUN: 52434135843
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: gui-site
+          path: gw/gui-out
+      - name: Set up (node, puppeteer-core, baseline site)
+        run: |
+          . vendor/VERSIONS
+          npm install -s --prefix gw/node25 "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
+          gh run download "$LOAD_BASELINE_RUN" -R "$GITHUB_REPOSITORY" -n gui-site -D gw/baseline || echo "no baseline"
+      - name: Measure
+        run: |
+          s="new=$GW/gui-out"; [ -f gw/baseline/index.html ] && s="before=$GW/baseline $s"
+          gw/node25/node_modules/node/bin/node tests/gui-load.mjs $s > gw/gui-load.out 2>&1 || r=$?
+          cat gw/gui-load.out; { echo "### first load"; echo '```'; cat gw/gui-load.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; exit ${r:-0}
 
   menus:
     # P13: every main-window menu item, with and without data (tests/gui-menus.mjs), on the site built above,

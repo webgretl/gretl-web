@@ -16,17 +16,7 @@ objs=$(make -s -C "$B/gui" --eval='print-objs: ; @echo $(OBJS) $(HACK_OBJ)' prin
 python3 -I "$PORT/tools/mksymtab.py" "$BLD/symtab-gretl.c" "^(gtk|gdk|g|atk|pango)_.*_get_type$" \
   "$PREFIX"/lib/lib{gtk-3,gdk-3,gio-2.0,gobject-2.0,atk-1.0,pango-1.0,gdk_pixbuf-2.0,gtksourceview-4}.a
 emcc $CFLAGS -c "$BLD/symtab-gretl.c" -o "$BLD/symtab-gretl.o"
-# P8: gnuplot as a second program (runtime/gw-progs.c picks it by argv[0]): its objects (build-gui-deps.sh)
-# get the prefix p_gnuplot__ (as the port's plug-ins; plain gnuplot_ clashes with libgretl's gnuplot_* names) on everything they define; gretl's main() becomes gretlapp___main_argc_argv
-NS=$BLD/gw-progs; mkdir -p "$NS"
-python3 -I "$PORT/tools/wasmsym.py" p_gnuplot__ "$NS/gnuplot" "$PREFIX"/lib/gnuplot/*.o > /dev/null
-python3 -I - "$B/gui/gretl.o" "$NS/gretl.o" "$PORT/tools" <<'PY'
-import sys; sys.path.insert(0, sys.argv[3]); from wasmsym import Obj
-o = Obj(sys.argv[1]); assert b'__main_argc_argv' in o.defined(), 'gretl.o: no main'
-o.rename({b'__main_argc_argv'}, b'gretlapp_'); o.write(sys.argv[2])
-PY
-objs=$(echo "$objs" | sed "s|^$B/gui/gretl\.o\$|$NS/gretl.o|")
-emcc $CFLAGS -c "$ROOT/runtime/gw-progs.c" -o "$NS/gw-progs.o"
+NS=$BLD/gw-objs; mkdir -p "$NS"
 emcc $CFLAGS $(pkg-config --cflags gtk+-3.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-app.c" -o "$NS/gw-app.o"   # P12: page requests, P11: clipboard, P12b: file picker
 emcc $CFLAGS $(pkg-config --cflags gtk+-3.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-test.c" -o "$NS/gw-test.o"   # P13: the menu test's probe
 emcc $CFLAGS -I"$RT" $(pkg-config --cflags glib-2.0 | sed 's/-pthread//g') -c "$ROOT/runtime/gw-spawn.c" -o "$NS/gw-spawn.o"   # P9: running gnuplot
@@ -44,7 +34,7 @@ KEEP="$GRES/$mem"
 s=$(date +%s)
 # P11: runtime/gw-app.c sees every clipboard copy through this wrap (in LOPT: checksigs.py gets gw_link's other arguments)
 WRAP=-Wl,--wrap=_gdk_broadway_display_set_selection_owner
-GW_MEM=128MB LOPT="-O1 --profiling-funcs $WRAP" gw_link "$G/app.js" "$NS/gw-progs.o" "$NS/gw-app.o" "$NS/gw-test.o" "$NS/gw-spawn.o" $objs "$NS"/gnuplot/*.o "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
+GW_MEM=128MB LOPT="-O1 --profiling-funcs $WRAP" gw_link "$G/app.js" "$NS/gw-app.o" "$NS/gw-test.o" "$NS/gw-spawn.o" $objs "$BLD/symtab-gretl.o" "$O/modtab.o" "$O/gwdl.o" \
   "$O/libgretlplugins.a" "$O/libgretl-1.0.a" -lopenblas -lfftw3 -lmpfr -lgmp $L -lbz2 -lz -lm -lc++ -lc++abi $KEEP \
   > "$T/gui-link.log" 2>&1 || link_failed=1
 echo "link took $(( $(date +%s)-s ))s"
@@ -53,6 +43,22 @@ if [ -n "$link_failed" ]; then
   grep -iE 'mismatch|error' "$T/gui-link.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link.log"; echo "FAIL: link"; exit 1
 fi
 ls -l "$G"/app.* | awk '{print $5, $9}'
+
+# --- P8b: gnuplot is a program of its own: its own module, in its own folder with everything its licence asks a
+# modified version to come with (the patch, contact, notices). web/gui/page.js loads it at the first plot. It is
+# linked from gnuplot's objects (build-gui-deps.sh), the libraries and the port's runtime; no gretl code.
+P=$G/gnuplot; mkdir -p "$P"
+GW_MEM=64MB LOPT="-O1 --profiling-funcs" gw_link "$P/gnuplot.js" "$PREFIX"/lib/gnuplot/*.o \
+  $(pkg-config --static --libs pangocairo cairo-pdf glib-2.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g') -lbz2 -lz -lm -lc++ -lc++abi \
+  > "$T/gui-link-gnuplot.log" 2>&1 || { grep -oE 'undefined symbol: [A-Za-z0-9_]+' "$T/gui-link-gnuplot.log" | sort -u | head -40
+    grep -iE 'mismatch|error' "$T/gui-link-gnuplot.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link-gnuplot.log"; echo "FAIL: gnuplot link"; exit 1; }
+cp "$ROOT/patches/gui-deps/gnuplot-6.0.6-gretl-web.patch" "$ROOT/web/gnuplot/README.txt" "$P/"; cp "$ROOT/licenses/gnuplot.txt" "$P/Copyright.txt"
+ls -l "$P" | awk 'NR>1 {print $5, "gnuplot/" $9}'
+# two separate programs: gnuplot's authors line only in its module, gretl's name for itself only in gretl's
+has(){ grep -qa "$1" "$2"; }
+has 'Colin Kelley' "$P/gnuplot.wasm" && ! has 'Colin Kelley' "$G/app.wasm" && has gretl_matrix_alloc "$G/app.wasm" \
+  && ! has gretl_matrix_alloc "$P/gnuplot.wasm" || { echo "FAIL: gretl and gnuplot are not separate modules"; exit 1; }
+echo "separate modules: no gnuplot in app.wasm, no gretl in gnuplot.wasm"
 # the GResource bundle must be in the module: the file name occurs in the code (the path asked for) and in
 # the bundle's data
 [ "$(grep -ao 'gtksourcecompletion\.ui' "$G/app.wasm" | wc -l)" -ge 2 ] || { echo "FAIL: gtksourceview GResource data not linked"; exit 1; }
@@ -89,7 +95,7 @@ echo "gretl.lang: $(wc -l < "$BLD/gretl.lang") lines"
   cp -rL "$PREFIX/etc/fonts" "$S/etc/" 2>/dev/null || true; cp -r "$PREFIX/share/fontconfig" "$S/usr/share/"
   cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
      /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf "$S/usr/share/fonts/"
-  printf '#!/bin/sh\n# gnuplot is linked into app.wasm (runtime/gw-progs.c)\n' > "$S/usr/bin/gnuplot"; chmod +x "$S/usr/bin/gnuplot"
+  printf '#!/bin/sh\n# gnuplot is a module of its own (gnuplot/gnuplot.wasm), started by web/gui/page.js\n' > "$S/usr/bin/gnuplot"; chmod +x "$S/usr/bin/gnuplot"
   glib-compile-schemas --targetdir="$S/usr/share/glib-2.0/schemas" "$PREFIX/share/glib-2.0/schemas"
   python3 "$PORT/tools/mkimage.py" "$S" "$G/root.img"
 } > "$T/gui-stage.log" 2>&1 || { tail -20 "$T/gui-stage.log"; echo "FAIL: staging"; exit 1; }

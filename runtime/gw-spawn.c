@@ -2,14 +2,16 @@
  * (lib/src/gretl_utils.c gretl_spawn(), lib/src/graphing.c get_gp_version_info(); patch 0012 calls this
  * function under __EMSCRIPTEN__). Same signature and meaning as GLib's.
  *
- * The port's runtime starts a program as a new Worker on the same app.wasm (gw_spawn, main() chosen by
- * argv[0]: runtime/gw-progs.c) and has no waitpid(). So:
+ * gnuplot is a separate program: a WebAssembly module of its own (gnuplot/gnuplot.wasm, P8b), which the page
+ * (web/gui/page.js) downloads when it is first started. The two share no code or memory, only files and a pipe.
+ * The port's runtime starts a program as a new Worker (gw_spawn) and has no waitpid(). So:
  *  - the child gets the write end of a pipe, which it never writes; when it exits the kernel closes the pipe,
  *    and the read end here reaches EOF. g_poll() suspends the wasm stack meanwhile (the port's gw_poll);
- *  - stdout/stderr: GW_STDOUT/GW_STDERR name files that gw-progs.c redirects them to and closes at exit;
+ *  - stdout/stderr: GW_STDOUT/GW_STDERR name files that gnuplot writes them to and closes at exit
+ *    (patches/gui-deps/gnuplot-6.0.6-gretl-web.patch);
  *  - exit status: the page (web/gui/page.js) writes it to /tmp/.gw-exit/<pid> before the kernel closes the
  *    child's pipes; files and pipe events reach this process in order, so it is there at EOF.
- * Only programs linked into the module can run (gnuplot); anything else fails with G_SPAWN_ERROR_NOENT. */
+ * Only programs that the page has a module for can run (gnuplot); anything else fails with G_SPAWN_ERROR_NOENT. */
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -21,7 +23,7 @@
 gboolean gw_spawn_command_line_sync (const gchar *command_line, gchar **standard_output,
                                      gchar **standard_error, gint *wait_status, GError **error);
 
-static const char *programs[] = { "gnuplot", NULL };   /* linked into app.wasm: runtime/gw-progs.c */
+static const char *programs[] = { "gnuplot", NULL };   /* web/gui/page.js has its module */
 
 static gchar *slurp_and_remove (const char *path)
 {

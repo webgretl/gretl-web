@@ -1,8 +1,8 @@
 lib: run gnuplot through the web runtime under Emscripten.
 
 Why: in the browser there is no fork/exec, so g_spawn_command_line_sync() fails and gretl can't run
-gnuplot: no plots. gretl-web links gnuplot into the same WebAssembly module and provides
-gw_spawn_command_line_sync() (runtime/gw-spawn.c: runs it in a separate worker and waits for it), with
+gnuplot: no plots. gretl-web has gnuplot as a separate WebAssembly module and provides
+gw_spawn_command_line_sync() (runtime/gw-spawn.c: runs it in a worker of its own and waits for it), with
 GLib's signature and meaning.
 
 Fix: under __EMSCRIPTEN__, the two calls that run gnuplot synchronously -- gretl_spawn()
@@ -20,8 +20,8 @@ index 73d665a..3867522 100644
  #include "missing_private.h"
 +
 +#ifdef __EMSCRIPTEN__
-+/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (linked into the same
-+   module) in a separate worker and waits for it; same signature as g_spawn_command_line_sync().
++/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (a separate WebAssembly
++   module) in a worker and waits for it; same signature as g_spawn_command_line_sync().
 +   Weak: absent from builds without the GUI runtime, which then fall back to GLib. */
 +extern gboolean gw_spawn_command_line_sync (const gchar *command_line, gchar **standard_output,
 +                                            gchar **standard_error, gint *wait_status,
@@ -54,8 +54,8 @@ index d8be86a..a682bfe 100644
  #include "gretl_xml.h"
 +
 +#ifdef __EMSCRIPTEN__
-+/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (linked into the same
-+   module) in a separate worker and waits for it; same signature as g_spawn_command_line_sync().
++/* gretl-web: no fork/exec in the browser. The web runtime runs gnuplot (a separate WebAssembly
++   module) in a worker and waits for it; same signature as g_spawn_command_line_sync().
 +   Weak: absent from builds without the GUI runtime, which then fall back to GLib. */
 +extern gboolean gw_spawn_command_line_sync (const gchar *command_line, gchar **standard_output,
 +                                            gchar **standard_error, gint *wait_status,

@@ -25,11 +25,12 @@ b_curl(){ cm curl-8.24.0 -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_
   -DCURL_ENABLE_SSL=OFF -DCURL_USE_LIBPSL=OFF -DUSE_LIBIDN2=OFF -DCURL_USE_LIBSSH2=OFF -DUSE_NGHTTP2=OFF \
   -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DCURL_ZLIB=ON -DENABLE_THREADED_RESOLVER=OFF -DENABLE_UNIX_SOCKETS=OFF \
   -DCURL_USE_GSSAPI=OFF -DZLIB_LIBRARY=$PREFIX/lib/libz.a -DZLIB_INCLUDE_DIR=$PREFIX/include; }
-# gnuplot (P8): only its objects are kept ($PREFIX/lib/gnuplot/*.o); scripts/gui-link.sh namespaces them and
-# links them into gretl's module as the program "gnuplot" (chosen by argv[0], like the port's GIMP plug-ins).
+# gnuplot (P8, P8b): the released source plus patches/gui-deps/gnuplot-6.0.6-gretl-web.patch. Only its objects are
+# kept ($PREFIX/lib/gnuplot/*.o); scripts/gui-link.sh links them into a module of their own, gnuplot.wasm.
 # Terminals: the cairo ones (pngcairo, pdfcairo) against the port's cairo/pango, plus gnuplot's built-in
 # text/svg terminals. No X11/Qt/wx/Lua/gd/libcerf, built-in readline, no plugins (dlopen).
 b_gnuplot(){ local n=gnuplot-6.0.6; fresh $n; mkdir -p $BLD/$n
+  patch -d $SRC/$n -p1 < $ROOT/patches/gui-deps/$n-gretl-web.patch
   ( cd $BLD/$n; export CC=$PORT/bin/gw-emcc CXX=$PORT/bin/gw-em++ AR=emar RANLIB=emranlib NM=emnm STRIP=true PKG_CONFIG=pkg-config GW_LINK=
     $SRC/$n/configure --host=wasm32-unknown-emscripten --prefix=$PREFIX --without-x --disable-x11-mbfonts \
       --disable-x11-external --disable-wxwidgets --with-qt=no --without-lua --without-latex --without-gd \
