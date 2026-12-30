@@ -1365,3 +1365,30 @@ concrete: file names, commands, error messages, commit hashes.
   have: a poll() there would raise a ReferenceError. Not seen in any test. (3) vendor/VERSIONS calls the pinned commit "the port's single
   commit"; it is the fifth (comment only; editing that file rebuilds everything, so left).
 - Notes: no CI cycles, no code changed. Nobody contacted, nothing merged or deployed.
+
+### 2026-12-30 — P8c: gnuplot module without the port's code — done
+- Done (option A of docs/port-audit.md, chosen by the owner, with the MIT licence for the new code; commits 22ae50b, 74f570b, 9c46c00):
+  - `web/gnuplot/gnuplot-worker.js` (MIT) runs gnuplot: one job at a time, a new instance per job; command line and copies of files in, exit
+    status and changed files out. Specification: docs/notes/gnuplot-worker-spec.md.
+  - `scripts/gui-link.sh` links gnuplot with plain `emcc`, the real libffi 3.8.3 and a GObject compiled against it (`b_libffi`, `b_gobject` in
+    `scripts/build-gui-deps.sh`, into `$PREFIX/gnuplot-deps`). The build fails if names from the port's runtime are in the gnuplot program.
+  - `web/gui/page.js` turns gretl's request into a job and writes the results back. It stays GPL, like the rest of the page.
+  - `vendor/gimp-port/`: unchanged copy of the port at the pinned commit, README included; `ci-setup.sh` checks its git tree hash and the
+    builds use it. Never edit it.
+  - Notices, licences (libffi, worker), audit, gaps, README and the P18 draft updated; the notices' open question is gone.
+- Independence: this session knew the port's code, so it wrote only the specification. A separate agent without this conversation wrote the worker and
+  its test, and reports opening none of the port's files. Line comparison with the port's 7 candidate files: 0 of 89 (worker), 0 of 174 (test),
+  0 of 67 (test program). Limits are in the audit. **Changes to the worker:** same procedure; don't edit it after reading the port's runtime.
+- State: gui run 52662897423 all green: worker test, gnuplot, plot, files, stubs, clipboard, picker; menus 327 items, 0 WARN/CRASH/HANG. Engine
+  run 52661551903 green: PASS 139, BOTH-FAIL 17, DIFF 0, WASM-FAIL 0, NONDET 1, NATIVE-FAIL 1 (run_qform_speed.inp: asserts that one method is
+  faster than another; the native run lost that race; the engine is unchanged).
+  - Load, medians of 3, P8b -> P8c (different runs): with a plot 14.83 -> 14.79 MB; first plot at 25 Mbit/s 0.96 -> 1.05 s, later plots
+    0.11 -> 0.07 s; download to start unchanged (12.65 MB).
+- Next step: P17 deployment steps, with the owner's go-ahead: pages.yml publishing gui-site plus LICENSE, notices and licenses/, then merge.
+- Blockers / owner needed: go-ahead for those steps. The licence question about gnuplot is settled as far as we can; not legal advice.
+- Found, not fixed: item (2) of the audit entry (the console's poll()) is still open; (1) and (3) are done.
+- Notes: 3 pushes. The first menu run had 16 WARN: every plot failed once gretl had a settings file, because file contents can reach the
+  page as an Int8Array and the worker takes Uint8Array or Blob; fixed in page.js, regression case in gui-gnuplot.mjs. Changing vendor/VERSIONS, deps.sh,
+  ci-setup.sh or patches/deps/ rebuilds everything; an early engine run then fails because the caches aren't there yet
+  (52659922638). No browser in the Codespace: the real gnuplot can be tried in Node through tests/gnuplot-worker.mjs's worker scope.
+  The sandbox still can't start; commands ran unsandboxed.
