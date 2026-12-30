@@ -37,6 +37,7 @@ const r = await b.page.evaluate(async (script) => {
   const offline = await gnuplot(['--version'], { GW_STDERR: '/tmp/gw-test.err' });
   offline.err = text('/tmp/gw-test.err');
   window.fetch = realFetch;
+  k.writeFile('/tmp/gw-int8.txt', new Int8Array([49, 10])); // as GLib's mmap()ed settings file arrives; must not stop a plot
   const ex = await gnuplot(['/tmp/gw-test.gp']);
   const png = k.readFile('/tmp/gw-test.png');
   const version = await gnuplot(['--version'], { GW_STDOUT: '/tmp/gw-test.out' });

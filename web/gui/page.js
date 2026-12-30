@@ -138,7 +138,7 @@
     const all = [...kernel.files.values()].filter((o) => o.op === 'write' && !/^\/tmp\/\.gw-/.test(o.path));
     const text = argv.join('\n') + argv.slice(1).map((a) => { const d = kernel.readFile(a); return d && d.length < 4e6 ? new TextDecoder().decode(d) : ''; }).join('\n');
     return all.filter((o) => o.d.length < 4e6 || text.includes(o.path.split('/').pop()))
-      .map((o) => { const x = kernel.wire(o); return { path: o.path, data: x.b || x.d, mtime: o.mtime }; });
+      .map((o) => ({ path: o.path, data: kernel.wire(o).b || kernel.readFile(o.path), mtime: o.mtime })); // readFile: o.d can be an Int8Array
   };
   const run = kernel.run.bind(kernel);
   kernel.run = (argv, opts = {}) => {
