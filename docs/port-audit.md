@@ -59,7 +59,7 @@ The statement is clear. Its weak points: no copyright line names the holder, and
 | File | Bytes | Lines | Code | What it does | Console | `app` (GUI) | `gnuplot` |
 |---|---:|---:|---:|---|:-:|:-:|:-:|
 | `runtime/gw-pre.js` | 13645 | 332 | 312 | Worker side of a "process": messages, `poll()`, pipes, display events, file system copies, start and exit | – | yes | **yes** |
-| `runtime/library_gw.js` | 4152 | 79 | 68 | The functions wasm imports from JavaScript | 3 of them | yes | **4 of them** |
+| `runtime/library_gw.js` | 4152 | 79 | 68 | The functions wasm imports from JavaScript | 3 of them | yes | **3 of them** |
 | `runtime/gwrt.c` | 540 | 9 | 7 | `gw_poll()`, the CPU count | – | yes | **`gw_poll()`** |
 | `runtime/gwrt.h` | 483 | 16 | 12 | Prototypes for pipes and spawning | – | our `gw-spawn.c` includes it | – |
 | `runtime/gwdl.c` | 1095 | 26 | 24 | `dlopen()` for plugins linked into the program | yes | yes | – |
@@ -68,8 +68,8 @@ The statement is clear. Its weak points: no copyright line names the holder, and
 | `web/gw-display.js` | 24503 | 454 | 430 | The page: windows, mouse, keyboard, processes, files | – | yes (page) | – (runs in the page, talks to it) |
 | **Total** | **50234** | **1023** | **949** | | | | |
 
-- The console and gnuplot use three of the functions in `library_gw.js`: `gw_ffi_caller`, and replacements for the `poll` and `fd_sync`
-  calls. gnuplot also has `gw_js_poll`, which `gw_poll()` calls.
+- From `library_gw.js`, the console uses `gw_ffi_caller` and the replacements for the `poll` and `fd_sync` calls; gnuplot uses
+  `gw_ffi_caller`, the `poll` replacement and `gw_js_poll`, which `gw_poll()` calls.
 - How it was checked: function names and imports in `app.wasm` and `gnuplot.wasm`, text in the `.js` files. The console's module
   has no names, so its entries come from its link command, its one `gw_` import and `gwdl.c`'s error text.
 - `ffi.c` is in the console and in gnuplot because GObject refers to it, whether or not a call ever reaches it.
@@ -155,7 +155,7 @@ What option A needs:
 |---|---|---:|
 | `gw-pre.js` | A small worker for one job: receive arguments, input files and fonts, run gnuplot, return the output files and exit status. No display, pipes, `poll()` or shared file system | 100–150 |
 | Page side | Collect gretl's files for the job, start the worker, write the results back, tell gretl | 60–100 |
-| `library_gw.js` | Nothing: Emscripten's own `poll` and `fd_sync` should do, since gnuplot here never waits for input | 0 |
+| `library_gw.js` | Nothing: Emscripten's own `poll` should do, since gnuplot here never waits for input | 0 |
 | `gwrt.c` | Nothing: the patched GLib has its own fallback `gw_poll()` | 0 |
 | `ffi.c`, `ffi.h` | The real libffi (MIT), which supports Emscripten. GLib must be compiled a second time, for gnuplot, against its header | 20–40, build script |
 | Tests | Extend `gui-gnuplot.mjs` | 20 |
