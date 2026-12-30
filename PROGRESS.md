@@ -1309,7 +1309,7 @@ concrete: file names, commands, error messages, commit hashes.
 - Next step (P17, with the owner's go-ahead): settle the two licence questions below, then make pages.yml publish the GUI
   (next item), then merge dev into main.
 - Blockers / owner needed:
-  1. The GIMP port states no licence (no file, header or README mention; the plan's "GPL-3.0-or-later" has no support in
+  1. [WRONG, corrected 2026-12-30: its README states GPL-3.0-or-later, see docs/port-audit.md] The GIMP port states no licence (no file, header or README mention; the plan's "GPL-3.0-or-later" has no support in
      the port). The GUI uses its runtime; the console already online links library_gw.js and gwdl.c. Asking the port's author is an
      outside message: owner's go-ahead.
   2. gnuplot is linked into the same module as gretl, and its licence restricts modified versions in a way the GPL doesn't.
@@ -1342,9 +1342,26 @@ concrete: file names, commands, error messages, commit hashes.
   - first plot at 25 Mbit/s: 0.20 -> 0.96 s, later plots 0.17 -> 0.11 s.
 - Next step: P17 deployment steps, with the owner's go-ahead: GIMP port licence, pages.yml publishing gui-site (now with its
   gnuplot/ folder) plus LICENSE, notices and licenses/, then merge.
-- Blockers / owner needed: the GIMP port states no licence. gnuplot.wasm contains the port's runtime too, so a GPL-only answer
+- Blockers / owner needed: [WRONG, corrected 2026-12-30: its README states GPL-3.0-or-later, see docs/port-audit.md] the GIMP port states no licence. gnuplot.wasm contains the port's runtime too, so a GPL-only answer
   would bring the gnuplot question back for that module; a permissive licence for the runtime files avoids it
   (THIRD-PARTY-NOTICES.md).
 - Found, not fixed: none new.
 - Notes: 1 CI cycle. The load numbers come from a CI machine: compare before/after, don't read them as a user's times. Supersedes blocker 2
   of the P17 preparation entry. The `load` job's baseline artifact expires about 2027-01-28; after that it measures only the new site.
+
+### 2026-12-30 — Audit of the GIMP port (owner request, no chunk) — done
+- Done: docs/port-audit.md: history, licence statements, every port file we use with size, purpose and which program it ends up in
+  (checked in the built modules), origin comparison, replacement estimates.
+- **Correction:** the port does state a licence: README.md, section "License", GPL-3.0-or-later, since its first commit. The P17 and
+  P8b entries, THIRD-PARTY-NOTICES.md and the P18 draft said otherwise (the README had been read only in part). All corrected. No message to
+  the port's author is needed for gretl's own modules.
+- State: gretl's console and app.wasm: no licence obstacle. The gnuplot program still contains GPL code from the port (gw-pre.js, parts of
+  library_gw.js, gw_poll(), ffi.c), so P8b's aim is only partly met: gretl is out, the port's runtime isn't.
+- Next step: owner decides on the gnuplot module. Proposed new chunk P8c, before the P17 deployment steps: replace the port's parts in the
+  gnuplot module (200-300 lines, plan in docs/port-audit.md "The gnuplot module"), in a session that does not open the port's runtime files.
+- Blockers / owner needed: approval of P8c, and of a permissive licence for that new code (the project's licence is GPL-3).
+- Found, not fixed: (1) our builds and our "corresponding source" depend on a one-person repository; keep a copy of the pinned commit
+  before publishing the GUI. (2) The console's module replaces poll() by a call to the port's `GW` object, which the console doesn't
+  have: a poll() there would raise a ReferenceError. Not seen in any test. (3) vendor/VERSIONS calls the pinned commit "the port's single
+  commit"; it is the fifth (comment only; editing that file rebuilds everything, so left).
+- Notes: no CI cycles, no code changed. Nobody contacted, nothing merged or deployed.

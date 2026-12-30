@@ -7,17 +7,13 @@ sources, not legal advice.
 
 ## Open question, to settle before the GUI is published
 
-1. **The GIMP port has no licence statement.** `wangyenshu/gimp-web` at the pinned commit has no licence file, its
-   README doesn't mention one, and its own runtime files have no licence header (checked 2026-12-30; GitHub also
-   reports no licence). `docs/gretl-web-plan.md` says GPL-3.0-or-later; nothing found in the port supports that. Its
-   runtime, display script (`gw-display.js`), `dlopen` and libffi replacements and build tools are used in the GUI,
-   and `web/gui/page.js` is adapted from its page script. The **console that is already online** links two of its files
-   (`library_gw.js`, `gwdl.c`) and its glib build. Without a licence there is no clear permission to redistribute
-   them. Needed: a licence statement from the port's author.
-   The separate gnuplot module (below) also contains the port's runtime, so the licence the author chooses should
-   be one that can be combined with gnuplot's as well as with the GPL.
+**The gnuplot program contains GPL code.** gnuplot is a separate program from gretl (chunk P8b), but its module also contains
+parts of the GIMP port's runtime, which is GPL-3.0-or-later. gnuplot's own licence restricts modified versions in a way the
+GPL doesn't, so the two shouldn't be combined. Proposed: replace those parts in the gnuplot module with our own code. Details:
+[`docs/port-audit.md`](docs/port-audit.md).
 
-Settled in chunk P8b (2026-12-30): gnuplot used to be linked into the same module as gretl. It is now a separate program.
+Correction (2026-12-30): an earlier version of this file said that the GIMP port states no licence. It does, in the
+"License" section of its README: GPL-3.0-or-later, and for each patch the licence of the file it modifies.
 
 ## gretl and the code inside it
 
@@ -80,7 +76,8 @@ Licence: gnuplot's own, `licenses/gnuplot.txt`. It is not under the GPL and not 
 
 The GUI starts gnuplot as a program of its own: a separate WebAssembly module (`gnuplot/gnuplot.wasm`), downloaded at
 the first plot, that exchanges files with gretl as on a desktop computer. gretl's module contains no gnuplot code and
-gnuplot's contains no gretl code; the build checks this. The console doesn't include gnuplot.
+gnuplot's contains no gretl code; the build checks this. (It does still contain runtime
+code from the GIMP port: see the open question above.) The console doesn't include gnuplot.
 
 This is a modified version. How the conditions of gnuplot's licence are met:
 
@@ -103,7 +100,7 @@ HarfBuzz, FriBidi, FreeType, Fontconfig, Expat, PCRE2, libpng, zlib and bzip2 (l
 | musl libc | MIT | `licenses/musl.txt` | both |
 | libc++, libc++abi, compiler-rt | Apache-2.0 with LLVM exceptions | `licenses/llvm-libcxx-compiler-rt.txt` | both |
 | DejaVu fonts | Bitstream Vera and Arev licences | `licenses/dejavu-fonts.txt` | GUI |
-| GIMP WebAssembly port: runtime, display script, build recipes | **not stated** (open question 1) | — | both (console: two files) |
+| [GIMP WebAssembly port](https://github.com/wangyenshu/gimp-web) by wangyenshu: runtime, libffi replacement, display script; `web/gui/page.js` and `index.html` are adapted from its page | GPL-3.0-or-later | `LICENSE` | both, and the gnuplot program (which files: `docs/port-audit.md`) |
 
 ## Changes to these components
 

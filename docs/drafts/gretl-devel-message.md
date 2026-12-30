@@ -4,7 +4,7 @@
 [gretl-devel](https://gretlml.univpm.it/postorius/lists/gretl-devel.gretlml.univpm.it/); posting probably needs a subscription.
 
 Before sending:
-- Settle the open question in `THIRD-PARTY-NOTICES.md`, or leave the paragraph on it in.
+- Settle the open question about the gnuplot module in `THIRD-PARTY-NOTICES.md`.
 - Publish the GUI (P17) and put its address in place of [GUI ADDRESS], or delete that sentence.
 - Rerun `scripts/upstream-patches.sh` if upstream has moved on, and check the numbers below.
 - Sign with the name you want to use on a public list.
@@ -47,7 +47,7 @@ I have three questions.
 3. Browsers only let a page download from another server if that server allows it (a CORS header). Would you consider
    that for the database and function package downloads? Without it, those menu items can't work in the browser.
 
-One licensing point is still open on my side: the GIMP WebAssembly port, whose GTK build I use, doesn't state a licence.
+The GTK build comes from an unofficial WebAssembly port of GIMP (https://github.com/wangyenshu/gimp-web, GPL 3 or later).
 gnuplot runs as a separate program, as on the desktop.
 
 I am not asking you to support or maintain any of this. Thank you for gretl, and for any comments.
