@@ -79,5 +79,5 @@ total ≈ 40 — the original estimate holds.** Main risk: the GUI link (G3/G4),
 | P14c | Popup menus at 1024×768 | patches/gui-deps/ fix for GTK broadway leaving the monitor 0×0 when the page is exactly 1024×768 (docs/gaps.md); tests/gui-stubs.mjs (strict, 1024×768) passes again | P14b | done |
 | P15 [owner] | Owner testing | Owner uses the GUI for real workflows and lists problems in `docs/feedback.md` | P14 | done |
 | P16 | Feedback fixes, batch 1 | Items from P15 fixed. Repeat as needed | P15 | done |
-| P17 ⚑ [owner] | Public beta | With approval: deployed to GitHub Pages; README with a user guide and known gaps; gretl patches packaged for upstream. *Prepared 2026-12-30* (README, notices, `upstream/`, P18 draft); left: the GPL code in the gnuplot module (`docs/port-audit.md`), `pages.yml` publishing the GUI, merge and deploy with approval | P16 | doing |
+| P17 ⚑ [owner] | Public beta | With approval: deployed to GitHub Pages; README with a user guide and known gaps; gretl patches packaged for upstream. *Prepared 2026-12-30* (README, notices, `upstream/`, P18 draft); left: `pages.yml` publishing the GUI, merge and deploy with approval | P16 | doing |
 | P18 [owner] | Contact gretl developers | With approval: message to gretl-devel about the port, upstreaming patches, and the name. Claude drafts, the owner sends or approves | P17 | todo |

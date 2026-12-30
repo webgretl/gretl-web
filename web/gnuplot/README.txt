@@ -20,5 +20,6 @@ gnuplot itself
   Home page:     http://www.gnuplot.info
   Mailing list:  gnuplot-beta@lists.sourceforge.net
 
+gnuplot-worker.js, which runs gnuplot in the browser, is by the gretl-web project (MIT: LICENSE-worker.txt).
 gnuplot.wasm also contains libraries under their own licences (cairo, pango, GLib and others): see
 THIRD-PARTY-NOTICES.md in the gretl-web repository.

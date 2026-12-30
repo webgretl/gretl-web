@@ -4,7 +4,6 @@
 [gretl-devel](https://gretlml.univpm.it/postorius/lists/gretl-devel.gretlml.univpm.it/); posting probably needs a subscription.
 
 Before sending:
-- Settle the open question about the gnuplot module in `THIRD-PARTY-NOTICES.md`.
 - Publish the GUI (P17) and put its address in place of [GUI ADDRESS], or delete that sentence.
 - Rerun `scripts/upstream-patches.sh` if upstream has moved on, and check the numbers below.
 - Sign with the name you want to use on a public list.

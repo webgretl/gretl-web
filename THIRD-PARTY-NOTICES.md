@@ -5,16 +5,6 @@ Licence texts, copied from each component's own source release, are in [`license
 is in [`LICENSE`](LICENSE). "Console" is the web console, "GUI" the full GUI build. This list is a careful reading of the
 sources, not legal advice.
 
-## Open question, to settle before the GUI is published
-
-**The gnuplot program contains GPL code.** gnuplot is a separate program from gretl (chunk P8b), but its module also contains
-parts of the GIMP port's runtime, which is GPL-3.0-or-later. gnuplot's own licence restricts modified versions in a way the
-GPL doesn't, so the two shouldn't be combined. Proposed: replace those parts in the gnuplot module with our own code. Details:
-[`docs/port-audit.md`](docs/port-audit.md).
-
-Correction (2026-12-30): an earlier version of this file said that the GIMP port states no licence. It does, in the
-"License" section of its README: GPL-3.0-or-later, and for each patch the licence of the file it modifies.
-
 ## gretl and the code inside it
 
 | Component | Licence | Text | In |
@@ -65,6 +55,7 @@ It includes the RSA Data Security, Inc. MD5 Message-Digest Algorithm.
 | liblzma (XZ Utils) | 5.8.3 | 0BSD | `licenses/xz.txt` | GUI |
 | bzip2 | 1.0.8 | bzip2 (BSD-style) | `licenses/bzip2.txt` | GUI |
 | curl | 8.24.0 | curl (MIT-style) | `licenses/curl.txt` | GUI |
+| libffi | 3.8.3 | MIT | `licenses/libffi.txt` | gnuplot program only |
 
 This software is based in part on the work of the Independent JPEG Group. Portions of this software are copyright
 © 2024 The FreeType Project (<https://freetype.org>). All rights reserved.
@@ -76,8 +67,9 @@ Licence: gnuplot's own, `licenses/gnuplot.txt`. It is not under the GPL and not 
 
 The GUI starts gnuplot as a program of its own: a separate WebAssembly module (`gnuplot/gnuplot.wasm`), downloaded at
 the first plot, that exchanges files with gretl as on a desktop computer. gretl's module contains no gnuplot code and
-gnuplot's contains no gretl code; the build checks this. (It does still contain runtime
-code from the GIMP port: see the open question above.) The console doesn't include gnuplot.
+gnuplot's contains no gretl code. gnuplot's program contains no GPL code either: it runs in a small worker of our own
+(`web/gnuplot/gnuplot-worker.js`, MIT) and uses the real libffi, not the GIMP port's runtime and libffi replacement. The build
+checks these separations; how they were made is in [`docs/port-audit.md`](docs/port-audit.md). The console doesn't include gnuplot.
 
 This is a modified version. How the conditions of gnuplot's licence are met:
 
@@ -90,7 +82,8 @@ This is a modified version. How the conditions of gnuplot's licence are met:
 | Copyright and permission notice kept | `licenses/gnuplot.txt`; `gnuplot/Copyright.txt` on the site |
 
 The patch is offered under gnuplot's own licence terms, not the GPL. The module also contains cairo, pixman, pango, GLib,
-HarfBuzz, FriBidi, FreeType, Fontconfig, Expat, PCRE2, libpng, zlib and bzip2 (licences above) and the runtime parts below.
+HarfBuzz, FriBidi, FreeType, Fontconfig, Expat, PCRE2, libpng, libffi, zlib and bzip2 (licences above), and Emscripten's runtime,
+musl and compiler-rt (below).
 
 ## Runtime, fonts and port
 
@@ -100,7 +93,8 @@ HarfBuzz, FriBidi, FreeType, Fontconfig, Expat, PCRE2, libpng, zlib and bzip2 (l
 | musl libc | MIT | `licenses/musl.txt` | both |
 | libc++, libc++abi, compiler-rt | Apache-2.0 with LLVM exceptions | `licenses/llvm-libcxx-compiler-rt.txt` | both |
 | DejaVu fonts | Bitstream Vera and Arev licences | `licenses/dejavu-fonts.txt` | GUI |
-| [GIMP WebAssembly port](https://github.com/wangyenshu/gimp-web) by wangyenshu: runtime, libffi replacement, display script; `web/gui/page.js` and `index.html` are adapted from its page | GPL-3.0-or-later | `LICENSE` | both, and the gnuplot program (which files: `docs/port-audit.md`) |
+| [GIMP WebAssembly port](https://github.com/wangyenshu/gimp-web) by wangyenshu: runtime, libffi replacement, display script; `web/gui/page.js` and `index.html` are adapted from its page | GPL-3.0-or-later | `LICENSE` | both, not the gnuplot program (which files: `docs/port-audit.md`; unchanged copy of the port: `vendor/gimp-port/`) |
+| Worker that runs gnuplot, © the gretl-web project | MIT | `web/gnuplot/LICENSE-worker.txt` | gnuplot program only |
 
 ## Changes to these components
 

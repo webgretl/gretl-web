@@ -90,7 +90,7 @@ browser's storage. Don't use confidential or health data on a shared computer, a
 | `web/` | the static site |
 | `tests/` | Node/headless-browser tests and the native-vs-wasm harness |
 | `docs/` | plan, known gaps, investigation notes |
-| `vendor/` | `VERSIONS`: pinned gretl, GIMP-port, Emscripten and library versions |
+| `vendor/` | `VERSIONS`: pinned gretl, GIMP-port, Emscripten and library versions; `gimp-port/`: unchanged copy of the port |
 | `licenses/` | licence texts of the third-party components |
 | `.github/` | CI workflows; all heavy builds run in GitHub Actions |
 
@@ -99,7 +99,8 @@ Start with [`ROADMAP.md`](ROADMAP.md) and [`PROGRESS.md`](PROGRESS.md).
 ## License and source code
 
 gretl-web is free software under the GNU General Public License, version 3, like gretl. It comes with no warranty.
-See [`LICENSE`](LICENSE). Plots are drawn by gnuplot, a separate program under its own licence. gretl is copyright Allin Cottrell, Riccardo "Jack" Lucchetti and contributors.
+See [`LICENSE`](LICENSE). Plots are drawn by gnuplot, a separate program under its own licence; the worker that runs it
+(`web/gnuplot/gnuplot-worker.js`) is under the MIT licence. gretl is copyright Allin Cottrell, Riccardo "Jack" Lucchetti and contributors.
 
 Third-party components and their licences are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 This repository holds the patches, glue code and build scripts; `vendor/VERSIONS` and `vendor/sources.txt` name the

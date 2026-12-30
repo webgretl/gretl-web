@@ -19,6 +19,7 @@ on:
       - web/gnuplot/**
       - runtime/**
       - tests/gui-*
+      - tests/gnuplot-worker*
       - vendor/VERSIONS
       - vendor/sources.*
 
@@ -146,7 +147,17 @@ jobs:
       - name: gretl main window in Chrome
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-window.mjs 2>&1 | tee gw/gui-window.out; exit ${PIPESTATUS[0]}
-      - name: gnuplot, its own module (P8, P8b)
+      - name: gnuplot's worker by itself, with a stand-in for gnuplot (P8c)
+        if: always()
+        timeout-minutes: 5
+        run: |
+          . gw/emsdk/emsdk_env.sh > /dev/null 2>&1; mkdir -p gw/t/worker
+          emcc tests/gnuplot-worker-prog.c -O2 -o gw/t/worker/gnuplot.js -sMODULARIZE -sEXPORT_NAME=createGnuplot -sENVIRONMENT=worker \
+            -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1 -lworkerfs.js \
+            -sEXPORTED_RUNTIME_METHODS=FS,ENV,WORKERFS,callMain -fwasm-exceptions -sSUPPORT_LONGJMP=wasm
+          gw/node25/node_modules/node/bin/node tests/gnuplot-worker.mjs gw/t/worker > gw/gnuplot-worker.out 2>&1 || s=$?
+          grep -v '^ok' gw/gnuplot-worker.out | tail -20; exit ${s:-0}
+      - name: gnuplot, its own module (P8, P8b, P8c)
         if: always()
         timeout-minutes: 10
         run: gw/node25/node_modules/node/bin/node tests/gui-gnuplot.mjs 2>&1 | tee gw/gui-gnuplot.out; exit ${PIPESTATUS[0]}

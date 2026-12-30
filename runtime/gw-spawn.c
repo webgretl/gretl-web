@@ -4,8 +4,9 @@
  *
  * gnuplot is a separate program: a WebAssembly module of its own (gnuplot/gnuplot.wasm, P8b), which the page
  * (web/gui/page.js) downloads when it is first started. The two share no code or memory, only files and a pipe.
- * The port's runtime starts a program as a new Worker (gw_spawn) and has no waitpid(). So:
- *  - the child gets the write end of a pipe, which it never writes; when it exits the kernel closes the pipe,
+ * gw_spawn() (the port's runtime, in gretl's module only) asks the page to start it, which runs it as a job in
+ * gnuplot's own worker (web/gnuplot/gnuplot-worker.js, P8c). There is no waitpid(). So:
+ *  - the child's place holder in the page has the write end of a pipe; when gnuplot exits the kernel closes the pipe,
  *    and the read end here reaches EOF. g_poll() suspends the wasm stack meanwhile (the port's gw_poll);
  *  - stdout/stderr: GW_STDOUT/GW_STDERR name files that gnuplot writes them to and closes at exit
  *    (patches/gui-deps/gnuplot-6.0.6-gretl-web.patch);

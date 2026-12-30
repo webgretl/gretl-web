@@ -96,7 +96,8 @@ Each entry: what differs, why, where it is set, and how it could be closed.
 - gretl runs external programs through `gretl_spawn()` and `get_gp_version_info()`; under Emscripten
   `patches/gretl/0012-web-gnuplot-spawn.patch` sends both to `gw_spawn_command_line_sync()`
   (`runtime/gw-spawn.c`), which runs **only gnuplot**: a separate WebAssembly module, in a worker of its
-  own (P8b). It is downloaded at the first plot, so that plot takes a little longer and needs the internet connection;
+  own (P8b, P8c). gnuplot gets copies of the files gretl has written, not files of 4 MB or more unless the plot's script
+  names them, and can't ask for input. It is downloaded at the first plot, so that plot takes a little longer and needs the internet connection;
   if the download fails, gretl shows an error and the next plot tries again. Any other program
   (LaTeX, R, Octave, Python, Stata, Ox, x13as/tramo, `shell`/`!` commands) fails with "... is not available in the
   browser version of gretl", as on a native system without it.

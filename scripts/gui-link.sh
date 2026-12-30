@@ -44,14 +44,21 @@ if [ -n "$link_failed" ]; then
 fi
 ls -l "$G"/app.* | awk '{print $5, $9}'
 
-# --- P8b: gnuplot is a program of its own: its own module, in its own folder with everything its licence asks a
+# --- P8b, P8c: gnuplot is a program of its own: its own module, in its own folder with everything its licence asks a
 # modified version to come with (the patch, contact, notices). web/gui/page.js loads it at the first plot. It is
-# linked from gnuplot's objects (build-gui-deps.sh), the libraries and the port's runtime; no gretl code.
-P=$G/gnuplot; mkdir -p "$P"
-GW_MEM=64MB LOPT="-O1 --profiling-funcs" gw_link "$P/gnuplot.js" "$PREFIX"/lib/gnuplot/*.o \
-  $(pkg-config --static --libs pangocairo cairo-pdf glib-2.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g') -lbz2 -lz -lm -lc++ -lc++abi \
+# linked from gnuplot's objects, the libraries, and libffi and GObject from $PREFIX/gnuplot-deps (build-gui-deps.sh);
+# web/gnuplot/gnuplot-worker.js runs it. No gretl code and none of the GIMP port's own: so not link.sh's gw_link.
+P=$G/gnuplot GPD=$PREFIX/gnuplot-deps; mkdir -p "$P"
+GPL=$(pkg-config --static --libs pangocairo cairo-pdf glib-2.0 | sed 's/-pthread//g; s/-sPTHREAD[^ ]*//g; s/-lrt//g; s/-lgobject-2\.0//g; s/-lffi//g')
+GPL="$GPD/lib/libgobject-2.0.a $GPD/lib/libffi.a $GPL -lbz2 -lz -lm -lc++ -lc++abi"
+{ python3 -I "$PORT/tools/checksigs.py" "$PREFIX"/lib/gnuplot/*.o $GPL && emcc -O1 --profiling-funcs $EH -sMODULARIZE -sEXPORT_NAME=createGnuplot -sENVIRONMENT=worker \
+    -sEXIT_RUNTIME=1 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=2MB -sALLOW_TABLE_GROWTH=1 \
+    -sFORCE_FILESYSTEM=1 -lworkerfs.js -sEXPORTED_RUNTIME_METHODS=FS,ENV,WORKERFS,callMain \
+    -sEXPORTED_FUNCTIONS=_main,_emscripten_stack_get_current,__emscripten_stack_restore \
+    "$PREFIX"/lib/gnuplot/*.o -Wl,--start-group $GPL -Wl,--end-group -o "$P/gnuplot.js"; } \
   > "$T/gui-link-gnuplot.log" 2>&1 || { grep -oE 'undefined symbol: [A-Za-z0-9_]+' "$T/gui-link-gnuplot.log" | sort -u | head -40
     grep -iE 'mismatch|error' "$T/gui-link-gnuplot.log" | grep -v 'undefined symbol' | head -30; tail -5 "$T/gui-link-gnuplot.log"; echo "FAIL: gnuplot link"; exit 1; }
+cp "$ROOT/web/gnuplot/gnuplot-worker.js" "$ROOT/web/gnuplot/LICENSE-worker.txt" "$P/"
 cp "$ROOT/patches/gui-deps/gnuplot-6.0.6-gretl-web.patch" "$ROOT/web/gnuplot/README.txt" "$P/"; cp "$ROOT/licenses/gnuplot.txt" "$P/Copyright.txt"
 ls -l "$P" | awk 'NR>1 {print $5, "gnuplot/" $9}'
 # two separate programs: gnuplot's authors line only in its module, gretl's name for itself only in gretl's
@@ -59,6 +66,10 @@ has(){ grep -qa "$1" "$2"; }
 has 'Colin Kelley' "$P/gnuplot.wasm" && ! has 'Colin Kelley' "$G/app.wasm" && has gretl_matrix_alloc "$G/app.wasm" \
   && ! has gretl_matrix_alloc "$P/gnuplot.wasm" || { echo "FAIL: gretl and gnuplot are not separate modules"; exit 1; }
 echo "separate modules: no gnuplot in app.wasm, no gretl in gnuplot.wasm"
+# P8c: nothing of the port's runtime or libffi replacement (gw_poll() is in the LGPL patch to GLib)
+if grep -aoE 'gw_ffi_caller|gw_js_poll|gw_pipe|gw_spawn|pollNow' "$P/gnuplot.wasm" "$P/gnuplot.js" "$P/gnuplot-worker.js" | sort | uniq -c | grep .; then
+  echo "FAIL: code of the GIMP port in the gnuplot program"; exit 1; fi
+echo "no code of the GIMP port's own in the gnuplot program"
 # the GResource bundle must be in the module: the file name occurs in the code (the path asked for) and in
 # the bundle's data
 [ "$(grep -ao 'gtksourcecompletion\.ui' "$G/app.wasm" | wc -l)" -ge 2 ] || { echo "FAIL: gtksourceview GResource data not linked"; exit 1; }

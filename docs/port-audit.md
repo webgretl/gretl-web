@@ -3,13 +3,17 @@
 Made 2026-12-30 from the port's sources at the pinned commit, its full git history, GitHub's public data, and the modules
 built by runs 52653606205 (GUI, gnuplot) and 52653606207 (console). A reading of the sources, not legal advice.
 
+**Update, P8c (2026-12-30):** option A below is done. The gnuplot program no longer contains the port's own code, and
+`vendor/gimp-port/` holds an unchanged copy of the port. What was done and checked: "The replacement (P8c)". The rest of this
+document describes the state before, and still holds for the console and `app.wasm`.
+
 ## Summary
 
 1. **The port has a licence: GPL-3.0-or-later.** The "License" section of its `README.md` says so, and has since the first
    commit. Our notices and log of 2026-12-30 said there was no licence statement. **That was wrong** and is corrected.
 2. **gretl's own modules are fine.** GPL-3.0-or-later code can be combined with gretl (GPL-3.0-or-later). No permission from the
    port's author is needed for the console or for `app.wasm`, only the GPL's normal conditions: notices and source.
-3. **`gnuplot.wasm` is the problem.** The gnuplot program contains GPL code from the port, about 450 code lines, next to
+3. **`gnuplot.wasm` was the problem** (solved in P8c). The gnuplot program contains GPL code from the port, about 450 code lines, next to
    gnuplot code whose licence restricts modified versions in a way the GPL doesn't. P8b took gretl's code out of the
    gnuplot program, not the port's.
 4. **Only that part needs replacing:** an estimated 200–300 lines of our own, or a permission from the port's author.
@@ -162,6 +166,32 @@ What option A needs:
 
 The parts marked "nothing" are read from the sources, not tried. gnuplot must also be linked without `link.sh`'s settings.
 
+## The replacement (P8c)
+
+| Was | Is now | Licence |
+|---|---|---|
+| `gw-pre.js` | `web/gnuplot/gnuplot-worker.js`: runs one gnuplot job at a time and returns the files it wrote | MIT |
+| `library_gw.js`, `gwrt.c` | Nothing. Emscripten's own `poll`; the patched GLib's fallback for `gw_poll()` (LGPL) | – |
+| `ffi.c`, `ffi.h` | libffi 3.8.3, unchanged, and GObject compiled against it (`scripts/build-gui-deps.sh`) | MIT; LGPL-2.1-or-later |
+| `link.sh`'s link settings | A plain `emcc` command in `scripts/gui-link.sh` | – |
+
+The page's side is in `web/gui/page.js`, which stays GPL like the rest of the page. It and the worker exchange only messages:
+the command line, files, and the answer.
+
+**How independence was kept**
+1. The session that knew the port's code wrote only a specification, `docs/notes/gnuplot-worker-spec.md`: what goes in, what comes
+   out, what must hold. It names the documentation to use and the files not to open.
+2. A separate agent, which started without this project's conversation, wrote the worker and its test from the specification and
+   Emscripten's own sources. It reports that it opened none of the excluded files. It did see `CLAUDE.md` (compiler flags,
+   conventions), some commit titles and file names.
+3. The line comparison used above, on the result: worker 0 of 89 longer lines, its test 0 of 174, the test program 0 of 67 in
+   common with `gw-pre.js`, `library_gw.js`, `gwrt.c`, `gw-display.js`, `app.js`, `ffi.c` and `driver.mjs`.
+4. The build fails if names from the port's runtime or its libffi replacement appear in the gnuplot program.
+
+**Limits.** The specification was written by a session that had read the port, and the agent is the same kind of AI model as the
+one that did. The comparison finds copied text, not borrowed ideas. The design is a different one: single jobs with copies of the files,
+instead of processes with a shared display, pipes and file system.
+
 ## Replacing everything original
 
 For comparison only: gretl's own modules don't need this. Estimates are lines of code of our own, in a less dense style.
@@ -195,4 +225,4 @@ result. Copying the port's structure with other names would still be a derived w
   live console has no link to any of these yet (recorded under P17).
 - **Source that can disappear.** Our builds fetch the port from a one-person repository. If it is deleted, we can neither build nor
   provide the source. The GPL allows us to keep a copy: put the port at the pinned commit, with its README, in our repository or in a
-  release. That is worth doing before the GUI is published.
+  release. That is worth doing before the GUI is published. *Done in P8c: `vendor/gimp-port/`, and the builds use that copy.*

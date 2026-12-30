@@ -80,10 +80,10 @@
   // ---- the machine
   const screen = $('s');
   const display = new GWeb.Display(screen);
-  let gnuplot = null; // gnuplot's compiled module, once loaded (below)
+  let gnuplot = null; // gnuplot's compiled module, once downloaded (below)
   const isGnuplot = (argv) => argv[0].split('/').pop() === 'gnuplot';
   const kernel = new GWeb.Kernel(display, { image,
-    programs: (argv) => (isGnuplot(argv) ? { js: 'gnuplot/gnuplot.js', module: gnuplot } : { js: 'app.js', module }),
+    programs: () => ({ js: 'app.js', module }),   // gnuplot is not one of these: see below
     env: { HOME, USER: 'user', FONTCONFIG_PATH: '/etc/fonts', XDG_DATA_DIRS: '/usr/share', GDK_BACKEND: 'broadway' } });
   window.k = kernel; // handy in the console, and used by the tests
   // P9: the port's runtime has no waitpid(). A program gretl runs and waits for (gnuplot: runtime/gw-spawn.c)
@@ -96,26 +96,71 @@
       kernel.fsOp(null, { k: 'fs', op: 'write', path: '/tmp/.gw-exit/' + p.pid, d: new TextEncoder().encode(String(status | 0)), mtime: Date.now() });
     return exited(p, status, why);
   };
-  // P8b: gnuplot is a separate program with its own module, downloaded when gretl first starts it (the first
-  // plot). Until the module is there, a stand-in holds the process's place, so that the ordinary exit path
-  // works for it: if gretl quits meanwhile gnuplot isn't started, and if the download fails gretl gets exit
-  // status 127 and a message on gnuplot's stderr. The next plot tries again.
-  let gnuplotLoading = null;
-  const loadGnuplot = () => gnuplotLoading || (gnuplotLoading = WebAssembly.compileStreaming(fetch('gnuplot/gnuplot.wasm'))
-    .then((m) => { gnuplot = m; }).finally(() => { gnuplotLoading = null; }));
+  // P8b, P8c: gnuplot is a separate program, with a worker of its own (gnuplot/gnuplot-worker.js, MIT, our code; its
+  // messages: docs/notes/gnuplot-worker-spec.md). gretl's request to start it becomes a job: the command line and copies
+  // of the files gretl has written. The answer, the files gnuplot wrote and its exit status, goes back to gretl through
+  // the kernel's file system. The module is downloaded for the first plot. Meanwhile a stand-in holds the process's
+  // place, so that the kernel's ordinary exit path works for it.
+  let gnuplotLoading = null, plotter = null;
+  const jobs = new Map(); // job id = pid -> stand-in process
+  const loadGnuplot = () => (gnuplot ? Promise.resolve() : gnuplotLoading || (gnuplotLoading = WebAssembly.compileStreaming(fetch('gnuplot/gnuplot.wasm'))
+    .then((m) => { gnuplot = m; }).finally(() => { gnuplotLoading = null; })));
+  const alive = (p) => kernel.procs.get(p.pid) === p;
+  const gnuplotFails = (p, status, message, why) => {
+    if (!alive(p)) return;
+    if (p.stderr) kernel.writeFile(p.stderr, new TextEncoder().encode(message));
+    kernel.exited(p, status, why);
+  };
+  const stopPlotter = (why) => {
+    if (plotter) plotter.terminate();
+    plotter = null;
+    const l = [...jobs.values()]; jobs.clear();
+    for (const p of l) gnuplotFails(p, 139, 'gnuplot stopped unexpectedly.', why);
+  };
+  const answered = ({ data: m }) => {
+    const p = jobs.get(m.id);
+    if (!p) return;
+    jobs.delete(m.id);
+    if (!alive(p)) return;
+    if (m.type !== 'done') { gnuplotFails(p, 139, 'gnuplot stopped unexpectedly: ' + m.message, m.message); return; }
+    for (const f of m.files) kernel.fsOp(p, { k: 'fs', op: 'write', path: f.path, d: f.data, mtime: Date.now() });
+    for (const path of m.removed) kernel.fsOp(p, { k: 'fs', op: 'unlink', path });
+    kernel.exited(p, m.status);
+  };
+  // What gnuplot can read of the read-only image: fonts, fontconfig's settings, gretl's plot styles.
+  const mounts = ['/usr/share/fonts', '/etc/fonts', '/usr/share/fontconfig', '/gretl/share/gretl/data/gnuplot', '/gretl/share/gretl/data/plotbars']
+    .map((at) => ({ at, blobs: image.index.filter((f) => f.s !== undefined && f.p.startsWith(at + '/'))
+      .map((f) => ({ name: f.p.slice(at.length + 1), data: image.blob.slice(image.base + f.o, image.base + f.o + f.s) })) }))
+    .filter((m) => m.blobs.length);
+  // Everything gretl has written, except the requests to this page. A large file goes only if the command line or a script
+  // on it names it, so that a big data set isn't copied for every plot.
+  const jobFiles = (argv) => {
+    const all = [...kernel.files.values()].filter((o) => o.op === 'write' && !/^\/tmp\/\.gw-/.test(o.path));
+    const text = argv.join('\n') + argv.slice(1).map((a) => { const d = kernel.readFile(a); return d && d.length < 4e6 ? new TextDecoder().decode(d) : ''; }).join('\n');
+    return all.filter((o) => o.d.length < 4e6 || text.includes(o.path.split('/').pop()))
+      .map((o) => { const x = kernel.wire(o); return { path: o.path, data: x.b || x.d, mtime: o.mtime }; });
+  };
   const run = kernel.run.bind(kernel);
   kernel.run = (argv, opts = {}) => {
-    if (!isGnuplot(argv) || gnuplot) return run(argv, opts);
-    const pid = opts.pid || kernel.nextPid++;
-    const p = { pid, name: 'gnuplot', argv, pipes: new Set((opts.fds || []).map((f) => f.id)), post() {}, event() {}, worker: { terminate() {} } };
+    if (!isGnuplot(argv)) return run(argv, opts);
+    const pid = opts.pid || kernel.nextPid++, env = { ...kernel.env, ...opts.env };
+    const p = { pid, name: 'gnuplot', argv, stderr: env.GW_STDERR, pipes: new Set((opts.fds || []).map((f) => f.id)), post() {}, event() {},
+      worker: { terminate() { if (jobs.delete(pid)) stopPlotter('stopped with another gnuplot'); } } }; // ended from outside while running
     kernel.procs.set(pid, p);
-    const slow = setTimeout(() => { if (!toastClosed) toast('Loading gnuplot for the first plot…'); }, 700);
-    loadGnuplot().then(() => { if (kernel.procs.get(pid) === p) run(argv, { ...opts, pid }); }, (e) => {
-      if (kernel.procs.get(pid) !== p) return;
-      const err = opts.env && opts.env.GW_STDERR;
-      if (err) kernel.writeFile(err, new TextEncoder().encode('gnuplot could not be loaded. Check your internet connection and try again.'));
-      kernel.exited(p, 127, 'not loaded: ' + e.message);
-    }).finally(() => clearTimeout(slow));
+    const slow = gnuplot ? 0 : setTimeout(() => { if (!toastClosed) toast('Loading gnuplot for the first plot…'); }, 700);
+    loadGnuplot().then(() => {
+      if (!alive(p)) return;
+      if (!plotter) {
+        plotter = new Worker('gnuplot/gnuplot-worker.js');
+        plotter.onmessage = answered;
+        plotter.onerror = (e) => { e.preventDefault(); stopPlotter(e.message || 'the worker could not be loaded'); };
+        plotter.postMessage({ type: 'init', module: gnuplot });
+      }
+      jobs.set(pid, p);
+      plotter.postMessage({ type: 'job', id: pid, args: argv, cwd: opts.cwd || HOME, env, mounts, files: jobFiles(argv),
+        dirs: ['/tmp', WORK, ...[...kernel.files.values()].filter((o) => o.op === 'mkdir').map((o) => o.path)] });
+    }, (e) => gnuplotFails(p, 127, 'gnuplot could not be loaded. Check your internet connection and try again.', 'not loaded: ' + e.message))
+      .finally(() => clearTimeout(slow));
     return p;
   };
   if (store) try { for (const [path, d] of await store.all()) if (keep(path)) kernel.remember({ k: 'fs', op: 'write', path, d, mtime: Date.now() }); } catch (e) { console.warn(e); }
