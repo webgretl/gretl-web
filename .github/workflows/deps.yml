@@ -14,6 +14,7 @@ on:
       - scripts/deps.sh
       - scripts/ci-setup.sh
       - patches/deps/**
+      - vendor/gimp-port/**
       - scripts/gtk-smoke.sh
       - tests/gtk-smoke.mjs
       - scripts/build-numeric.sh

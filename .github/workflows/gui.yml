@@ -33,7 +33,7 @@ jobs:
   gui-deps:
     # G1: gtksourceview-4 against the port's GTK, into a copy of the deps2 prefix (cached as gui-deps).
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: Read emsdk version
@@ -67,10 +67,10 @@ jobs:
         run: scripts/deps.sh DEPS1_TARBALLS DEPS1_LIBS && scripts/deps.sh DEPS2_TARBALLS DEPS2_LIBS
       - name: Build GUI libraries
         if: steps.cache-gui.outputs.cache-hit != 'true'
-        # GTK first: rebuilt with patches/gui-deps/gtk-*.patch (P14c), from the same pinned tarball as deps2
+        # glib: its source is needed for the gobject build (P8c). GTK first: rebuilt with patches/gui-deps/gtk-*.patch (P14c), from the same pinned tarball as deps2
         run: |
           . vendor/VERSIONS; export GUI_ALL_LIBS="gtk $GUI_LIBS"
-          export GUI_ALL_TARBALLS="$(printf '%s\n' $DEPS2_TARBALLS | grep '^gtk-3') $GUI_TARBALLS"
+          export GUI_ALL_TARBALLS="glib-2.88.1.tar.xz $(printf '%s\n' $DEPS2_TARBALLS | grep -E '^gtk-3') $GUI_TARBALLS"
           scripts/deps.sh GUI_ALL_TARBALLS GUI_ALL_LIBS scripts/build-gui-deps.sh 2>&1 | tee gw/gui-deps.out; exit ${PIPESTATUS[0]}
       - name: Check gtksourceview
         if: steps.cache-gui.outputs.cache-hit != 'true'
@@ -86,6 +86,8 @@ jobs:
           name: gui-deps
           path: |
             gw/build/gtksourceview.log
+            gw/build/libffi.log
+            gw/build/gobject.log
             gw/build/gtksourceview-4.8.4/meson-logs/meson-log.txt
           retention-days: 30
 
@@ -262,7 +264,7 @@ jobs:
       - name: Set up (the port's test driver, node and puppeteer-core)
         run: |
           . vendor/VERSIONS
-          git init -q gw/port && git -C gw/port fetch -q --depth 1 "$GIMP_PORT_REPO" "$GIMP_PORT_COMMIT" && git -C gw/port checkout -q FETCH_HEAD
+          rm -rf gw/port; cp -r vendor/gimp-port gw/port
           npm install -s --prefix gw/node25 "node@$NODE_BUILD_VERSION" "puppeteer-core@$PUPPETEER_CORE_VERSION"
       - name: Menu test, shard ${{ matrix.shard }}
         run: gw/node25/node_modules/node/bin/node tests/gui-menus.mjs ${{ matrix.shard }} 4 > gw/gui-menus.out 2>&1 || s=$?; tail -20 gw/gui-menus.out; exit ${s:-0}

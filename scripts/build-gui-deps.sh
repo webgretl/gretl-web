@@ -43,6 +43,22 @@ b_gnuplot(){ local n=gnuplot-6.0.6; fresh $n; mkdir -p $BLD/$n
     rm -rf $PREFIX/lib/gnuplot; mkdir -p $PREFIX/lib/gnuplot
     (cd src && cp $objs $PREFIX/lib/gnuplot/)
     echo "gnuplot: $(ls $PREFIX/lib/gnuplot | wc -l) objects" ); }
+# For the gnuplot module only (P8c), in $PREFIX/gnuplot-deps: the real libffi (MIT) instead of the GIMP port's
+# replacement, and GObject, the one part of GLib that uses libffi, compiled against its header. Same GLib source,
+# LGPL patches and options as the main build; the other GLib libraries don't contain port code and are shared.
+GPD=$PREFIX/gnuplot-deps
+b_libffi(){ fresh libffi-3.8.3; mkdir -p $BLD/libffi-3.8.3
+  ( cd $BLD/libffi-3.8.3; CFLAGS="$OPT $EH" CC=emcc AR=emar RANLIB=emranlib NM=emnm $SRC/libffi-3.8.3/configure --host=wasm32-unknown-emscripten \
+      --prefix=$GPD --libdir=$GPD/lib --disable-shared --enable-static --disable-docs --disable-multi-os-directory && make -j$J && make install ); }
+b_gobject(){ fresh glib-gnuplot; local opts; opts=$(grep '^b_glib()' $PORT/build-libs.sh | grep -oE ' -D[A-Za-z_]+=[a-z]+' | tr -d '\n')
+  sed "s|'-I$PREFIX/include'|'-I$GPD/include','-I$PREFIX/include'|; s|^pkg_config_libdir = \[|&'$GPD/lib/pkgconfig',|" $BLD/cross.ini > $BLD/cross-gnuplot.ini
+  grep -q "$GPD/include" $BLD/cross-gnuplot.ini && grep -q "$GPD/lib/pkgconfig" $BLD/cross-gnuplot.ini
+  ( unset CFLAGS CXXFLAGS LDFLAGS; export PKG_CONFIG_LIBDIR=$GPD/lib/pkgconfig:$PKG_CONFIG_LIBDIR
+    meson setup $BLD/glib-gnuplot $SRC/glib-2.88.1 --cross-file $BLD/cross-gnuplot.ini --prefix=$PREFIX --libdir=lib --buildtype=plain -Dc_std=gnu17 $opts
+    ninja -C $BLD/glib-gnuplot -j$J gobject/libgobject-2.0.a )
+  rm -f $GPD/lib/libgobject-2.0.a; cp $BLD/glib-gnuplot/gobject/libgobject-2.0.a $GPD/lib/
+  # compiled against the real header: it needs libffi's functions, and libffi has no trace of the replacement
+  emnm $GPD/lib/libgobject-2.0.a | grep -q ' U ffi_call' && ! emnm $GPD/lib/libffi.a | grep gw_; }
 for l in "$@"; do
   s=$(date +%s)
   ( set -e; b_$l ) > $BLD/$l.log 2>&1 & if wait $!; then echo "OK   $l $(( $(date +%s)-s ))s"; continue; fi

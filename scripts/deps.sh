@@ -6,7 +6,7 @@
 #        scripts/deps.sh NUMERIC_TARBALLS NUMERIC_LIBS scripts/build-numeric.sh
 # Tarballs are looked up in the port's sources.txt/sources.sha256, then in our vendor/ ones.
 # The build script defaults to the port's build-libs.sh.
-# Expects: $GW/port = GIMP port checkout at GIMP_PORT_COMMIT, $GW/emsdk = emsdk with
+# Expects: $GW/port = a copy of vendor/gimp-port (ci-setup.sh), $GW/emsdk = emsdk with
 # EMSDK_VERSION installed and active, $GW/node25/node_modules/node/bin/node (see the workflow).
 # Result: static libraries, headers and .pc files in $GW/prefix. Build logs: $GW/build/<lib>.log.
 set -e
@@ -17,7 +17,7 @@ PORT=$GW/port
 tarballs=${!1:?unknown tarball list $1}; libs=${!2:?unknown library list $2}
 build=${3:-$PORT/build-libs.sh}; [ -n "$3" ] && build=$(realpath "$3")
 
-[ "$(git -C "$PORT" rev-parse HEAD)" = "$GIMP_PORT_COMMIT" ] || { echo "port not at $GIMP_PORT_COMMIT"; exit 1; }
+diff -rq -x __pycache__ "$ROOT/vendor/gimp-port" "$PORT" || { echo "$PORT differs from vendor/gimp-port"; exit 1; }
 for p in "$ROOT"/patches/deps/*.patch; do   # inherited patches must stay unchanged
   cmp -s "$p" "$PORT/patches/$(basename "$p")" || { echo "patches/deps/$(basename "$p") differs from the port"; exit 1; }
 done
