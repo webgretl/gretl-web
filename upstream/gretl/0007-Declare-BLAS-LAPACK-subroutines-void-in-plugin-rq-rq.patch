@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: gretl-web <webgretl@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 00:00:00 +0000
+Subject: [PATCH 07/11] Declare BLAS/LAPACK subroutines void in
+ plugin/rq/rqfnb.c under emscripten.
+
+Why: the quantreg plugin declares its own BLAS/LAPACK prototypes (dsyr_, dposv_, dgemv_,
+dcopy_, dswap_, daxpy_, dpotrs_) as returning int. They are subroutines and OpenBLAS defines
+them void (see 0001 and docs/notes/lapack.md); on WebAssembly a call through a mismatched
+declaration traps ("function signature mismatch" at link time). The return values are never
+used. Native builds keep int. Generated against gretl 2118d7a; upstreamable.
+---
+ plugin/rq/rqfnb.c | 22 +++++++++++++++-------
+ 1 file changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/plugin/rq/rqfnb.c b/plugin/rq/rqfnb.c
+index c353989..8da7ddf 100644
+--- a/plugin/rq/rqfnb.c
++++ b/plugin/rq/rqfnb.c
+@@ -14,26 +14,34 @@ static double c_b13 = -1.;
+ 
+ /* lapack/blas functions called below */
+ 
+-extern int dsyr_ (char *, integer *, double *, double *, 
++/* BLAS/LAPACK subroutines return nothing; WebAssembly traps on a call
++   whose declared return type differs from the definition's (void) */
++#ifdef __EMSCRIPTEN__
++# define RQ_SUBR void
++#else
++# define RQ_SUBR int
++#endif
++
++extern RQ_SUBR dsyr_ (char *, integer *, double *, double *, 
+ 		  integer *, double *, integer *);
+ 
+-extern int dposv_ (char *, integer *, integer *, double *, integer *, 
++extern RQ_SUBR dposv_ (char *, integer *, integer *, double *, integer *, 
+ 		   double *, integer *, integer *);
+ 
+-extern int dgemv_ (char *, integer *, integer *, double *, double *, 
++extern RQ_SUBR dgemv_ (char *, integer *, integer *, double *, double *, 
+ 		   integer *, double *, integer *, double *, 
+ 		   double *, integer *);
+ 
+-extern int dcopy_ (integer *, double *, integer *, double *, 
++extern RQ_SUBR dcopy_ (integer *, double *, integer *, double *, 
+ 		   integer *);
+ 
+-extern int dswap_ (integer *, double *, integer *, double *, 
++extern RQ_SUBR dswap_ (integer *, double *, integer *, double *, 
+ 		   integer *);
+ 
+-extern int daxpy_ (integer *, double *, double *, integer *, 
++extern RQ_SUBR daxpy_ (integer *, double *, double *, integer *, 
+ 		   double *, integer *);
+ 
+-extern int dpotrs_ (char *, integer *, integer *, double *, integer *, 
++extern RQ_SUBR dpotrs_ (char *, integer *, integer *, double *, integer *, 
+ 		    double *, integer *, integer *);
+ 
+ extern double ddot_ (integer *, double *, integer *, double *, 

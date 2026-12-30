@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: gretl-web <webgretl@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 00:00:00 +0000
+Subject: [PATCH 08/11] Keep glibc's strtod() errno behaviour under Emscripten
+ (musl).
+
+Why: musl's strtod() sets errno = EINVAL when no conversion is performed (for
+example on the missing-value marker "NA"); glibc never sets EINVAL. gretl checks
+errno after strtod() and treats any non-zero value as a failed conversion, e.g.
+process_values() in gretl_xml.c ("Failed to parse data values at obs 1" when a
+.gdt holds NA values; a leftover EINVAL can also turn later array values into NA)
+and converted_ok() in csvdata.c (spurious perror output for string fields).
+The wrapper in libgretl.h restores errno when strtod() reports EINVAL, so every
+file that includes libgretl.h behaves as on glibc. Generated against gretl 2118d7a.
+Upstream could instead clear errno before each strtod() and test errno only for
+ERANGE.
+---
+ lib/src/libgretl.h | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/lib/src/libgretl.h b/lib/src/libgretl.h
+index b3ec912..a350ecc 100644
+--- a/lib/src/libgretl.h
++++ b/lib/src/libgretl.h
+@@ -53,6 +53,23 @@
+ #define GLIB_VERSION_MAX_ALLOWED (GLIB_VERSION_CUR_STABLE)
+ #include <glib.h>
+ 
++#ifdef __EMSCRIPTEN__
++/* musl's strtod() sets errno to EINVAL when nothing is converted (e.g. "NA"),
++   which glibc never does. gretl tests errno after strtod() in many places
++   (gretl_xml.c, csvdata.c) and reads a leftover EINVAL as a failed conversion.
++   Keep glibc's behaviour: don't let strtod() report EINVAL. */
++#include <errno.h>
++static inline double gretl_strtod_noeinval (const char *s, char **end)
++{
++    int e = errno;
++    double x = strtod(s, end);
++
++    if (errno == EINVAL) errno = e;
++    return x;
++}
++#define strtod(s,e) gretl_strtod_noeinval(s,e)
++#endif
++
+ #ifdef G_OS_WIN32
+ /* set our non-standard Windows identifier, if
+    it's not already defined by the compiler

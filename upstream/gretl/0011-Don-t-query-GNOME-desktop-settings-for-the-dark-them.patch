@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: gretl-web <webgretl@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 00:00:00 +0000
+Subject: [PATCH 11/11] Don't query GNOME desktop settings for the dark-theme
+ check under Emscripten.
+
+Why: dark_theme_active() (gui/settings.c) calls
+g_settings_new("org.gnome.desktop.interface"). GLib aborts the program when a
+schema is not installed ("Settings schema 'org.gnome.desktop.interface' is not
+installed"), and the browser has no GNOME desktop schemas, so gretl's GUI
+aborted at start-up. Under __EMSCRIPTEN__ the function reports "no dark theme".
+Upstream could instead check g_settings_schema_source_lookup() first, which
+would also help Linux systems without gsettings-desktop-schemas.
+Generated against gretl 2118d7a.
+---
+ gui/settings.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/gui/settings.c b/gui/settings.c
+index b975c16..198a47a 100644
+--- a/gui/settings.c
++++ b/gui/settings.c
+@@ -502,6 +502,10 @@ int dark_theme_active (void)
+         strstr(themepref, "dark")) {
+ 	ret = 1;
+     }
++#elif defined(__EMSCRIPTEN__)
++    /* in the browser there is no GNOME desktop settings schema, and
++       g_settings_new() aborts on a missing schema */
++    ret = 0;
+ #else
+     /* Linux, etc. */
+     GSettings *settings;

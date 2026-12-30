@@ -1294,3 +1294,29 @@ concrete: file names, commands, error messages, commit hashes.
 - Blockers / owner needed: P16/P17 decision as above; reporting the broadway bug upstream is still pending approval.
 - Found, not fixed: none.
 - Notes: no CI runs this session.
+
+### 2026-12-30 — P16 closed; P17 [owner]: preparation only — done (P17 stays open)
+- Done: P16 closed at the owner's request (P15 found no problems). P17 preparation:
+  - README.md: user guides (full GUI, web console), known-gaps table, licence and source section.
+  - THIRD-PARTY-NOTICES.md + licenses/ (34 texts, copied from the pinned source tarballs, gretl, Emscripten 7.0.5, DejaVu).
+    LICENSE was already the full GPL-3 text; unchanged.
+  - upstream/gretl/: 11 patches as a `git am` series, made by scripts/upstream-patches.sh from patches/gretl/ 0001-0011;
+    upstream/README.md explains them and why 0012-0017 are left out. Author is a no-reply address, because git config
+    holds the owner's real address and these files are public.
+  - docs/drafts/gretl-devel-message.md: draft for P18, with [OWNER ...] and [GUI ADDRESS] places to fill in.
+- State: the series applies with `git am` to the pin and to upstream HEAD 22f21f9 (2026-12-28), and the patched GUI compiles and links
+  natively (scripts/native-gui-check.sh; not run natively). Nothing merged, deployed or sent.
+- Next step (P17, with the owner's go-ahead): settle the two licence questions below, then make pages.yml publish the GUI
+  (next item), then merge dev into main.
+- Blockers / owner needed:
+  1. The GIMP port states no licence (no file, header or README mention; the plan's "GPL-3.0-or-later" has no support in
+     the port). The GUI uses its runtime; the console already online links library_gw.js and gwdl.c. Asking the port's author is an
+     outside message: owner's go-ahead.
+  2. gnuplot is linked into the same module as gretl, and its licence restricts modified versions in a way the GPL doesn't.
+     Suggested: build gnuplot as a separate WebAssembly module (a new chunk).
+- Found, not fixed: pages.yml publishes only the web console, so merging dev into main would NOT put the GUI online;
+  it needs gui.yml's artifact `gui-site`, a place for each version, and LICENSE, THIRD-PARTY-NOTICES.md and licenses/ in the
+  site with a link from both pages (the live console has none). A push to main that triggers the engine workflow
+  deploys automatically, so merging is also deploying.
+- Notes: sandbox (bwrap) still can't start here; commands ran unsandboxed. native-gui-check.sh installs its build packages with
+  apt (not in .devcontainer: one-off). Latest harness (run 52420676971): PASS 140, BOTH-FAIL 17, NONDET 1, DIFF 0.
